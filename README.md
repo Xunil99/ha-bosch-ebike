@@ -45,7 +45,7 @@
 
 Diese Custom Integration verbindet dein **Bosch eBike Smart System** mit Home Assistant. Sie liest Fahrraddaten (Kilometerstand, Motorstunden, Batterie-Ladezyklen) und Aktivitätsdaten (letzte Fahrt, Geschwindigkeit, Trittfrequenz, Leistung) direkt von der offiziellen Bosch Data Act API aus.
 
-**Unterstützt werden ausschließlich eBikes mit Bosch Smart System** (nicht das Classic Line System).
+**Unterstützt werden das Bosch Smart System, eBike System 2 (BES2) und COBI (SmartphoneHub, Beta ab 1.20.0)**, siehe die Abschnitte unten. Nicht unterstützt wird das ältere Classic Line System.
 
 > 📱 **Auch ohne Home Assistant:** Vom selben Entwickler gibt es **EBikeData** für iPhone und iPad, kostenlos im [App Store](https://apps.apple.com/de/app/ebikedata/id6760475380) (freiwilliges Trinkgeld möglich). Die App zeigt Fahrten, Fortschritt und Wartung direkt aus deinem Bosch-Konto, für das Smart System und für eBike System 2. Sie ist eigenständig und braucht diese Integration nicht. Fragen zur App bitte über die App stellen, nicht in den Issues dieses Repositorys.
 
@@ -988,7 +988,7 @@ Zusätzlich zu den Data-Act-Entitäten oben nutzt die Integration ab dieser Vers
 
 This custom integration connects your **Bosch eBike Smart System** to Home Assistant. It reads bike data (odometer, motor hours, battery charge cycles) and activity data (last ride, speed, cadence, rider power) directly from the official Bosch Data Act API.
 
-**Only eBikes with Bosch Smart System are supported** (not the Classic Line system).
+**Supported are the Bosch Smart System, eBike System 2 (BES2) and COBI (SmartphoneHub, beta from 1.20.0)**, see the sections below. The older Classic Line system is not supported.
 
 > 📱 **Also without Home Assistant:** From the same developer, **EBikeData** for iPhone and iPad is free on the [App Store](https://apps.apple.com/app/ebikedata/id6760475380) (optional tip). It shows rides, progress and maintenance straight from your Bosch account, for the Smart System and for eBike System 2. It works on its own and does not need this integration. Please ask questions about the app through the app, not in this repository's issues.
 
