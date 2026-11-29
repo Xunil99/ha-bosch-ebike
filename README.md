@@ -51,11 +51,9 @@ Diese Custom Integration verbindet dein **Bosch eBike Smart System** mit Home As
 
 <a name="de-bes2"></a>
 
-### 🆕 eBike System 2 (BES2) – NEU, in Erprobung (Alpha)
+### eBike System 2 (BES2)
 
-Die Integration unterstützt jetzt **zusätzlich** das ältere **eBike System 2 (BES2)** – nicht mehr nur das Smart System. Bestehende Smart-System-Nutzer sind davon **nicht betroffen**: Das System wird **pro Integrations-Eintrag** gewählt, deine vorhandene Einrichtung bleibt unverändert.
-
-> **⚠️ Hinweis:** Die BES2-Unterstützung ist **neu und befindet sich aktuell in der Erprobung (Alpha)**.
+Die Integration unterstützt **zusätzlich** das ältere **eBike System 2 (BES2)** – nicht mehr nur das Smart System. Bestehende Smart-System-Nutzer sind davon **nicht betroffen**: Das System wird **pro Integrations-Eintrag** gewählt, deine vorhandene Einrichtung bleibt unverändert.
 
 **Einrichtung (Unterschied zum Smart System):** Im Bosch Data Act Portal ([portal.bosch-ebike.com/data-act](https://portal.bosch-ebike.com/data-act)) melden sich BES2-Besitzer über **„Bosch eBike Connect user? Log in here"** an (die eBike-Connect-Identität), **nicht** über die SingleKey ID, und legen wie gewohnt eine App / Client-ID an. Beim Hinzufügen der Integration in Home Assistant wählst du im **ersten Schritt (Systemauswahl)** **eBike System 2** und gibst anschließend die Client-ID ein. Für die **Datenfreigabe** reicht der normale Einstieg über flow.bosch-ebike.com bei eBike-Connect-Konten oft nicht aus - dafür brauchst du einen speziellen Link, siehe Abschnitt **„eBike System 2 (BES2) einrichten"** weiter unten.
 
@@ -994,11 +992,9 @@ This custom integration connects your **Bosch eBike Smart System** to Home Assis
 
 <a name="en-bes2"></a>
 
-### 🆕 eBike System 2 (BES2) – NEW, currently in testing (alpha)
+### eBike System 2 (BES2)
 
-The integration now **also** supports the older **eBike System 2 (BES2)** in addition to the Smart System. Existing Smart System users are **not affected**: the system is chosen **per integration entry**, so your existing setup stays unchanged.
-
-> **⚠️ Note:** BES2 support is **new and currently in testing (alpha)**.
+The integration **also** supports the older **eBike System 2 (BES2)** in addition to the Smart System. Existing Smart System users are **not affected**: the system is chosen **per integration entry**, so your existing setup stays unchanged.
 
 **Setup (difference vs. Smart System):** at the Bosch Data Act portal ([portal.bosch-ebike.com/data-act](https://portal.bosch-ebike.com/data-act)), BES2 owners log in via **"Bosch eBike Connect user? Log in here"** (the eBike Connect identity), **not** SingleKey ID, and create an App / Client ID as usual. In Home Assistant, when adding the integration, choose **eBike System 2** in the **first step (system selection)**, then enter the Client ID. For **granting data access**, the normal flow.bosch-ebike.com entry point often does not work for eBike Connect accounts - you need a special link for that, see the **"Setting up eBike System 2 (BES2)"** section further down.
 
