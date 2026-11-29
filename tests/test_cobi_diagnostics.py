@@ -208,6 +208,11 @@ def test_redaction_also_covers_the_cobi_keys():
     assert {"serial", "cobi_hubs"} <= _ns["TO_REDACT"]
 
 
+def test_redaction_covers_the_live_webhook_id():
+    # The id is the secret of the EBikeData webhook URL (entry.data).
+    assert "live_webhook_id" in _ns["TO_REDACT"]
+
+
 def test_the_refresh_token_type_is_read_without_trusting_it():
     assert token_info.token_type(_jwt({"typ": "Refresh"})) == "Refresh"
     assert token_info.token_type(_jwt({"typ": "something else"})) == "other"

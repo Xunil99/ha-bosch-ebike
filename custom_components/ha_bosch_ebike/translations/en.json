@@ -60,7 +60,8 @@
       "init": {
         "menu_options": {
           "live_sensors": "Configure live BLE sensors",
-          "assign_activities": "Assign unassigned activities to a bike"
+          "assign_activities": "Assign unassigned activities to a bike",
+          "live_webhook": "Live data from EBikeData (experimental)"
         }
       },
       "assign_activities": {
@@ -80,6 +81,16 @@
         "data_description": {
           "live_odometer_entity": "Sensor that exposes the bike's odometer in kilometers (e.g. sensor.ebike_odometer_live).",
           "live_soc_entity": "Sensor that exposes the bike's battery state of charge in percent (e.g. sensor.ebike_battery_soc_live)."
+        }
+      },
+      "live_webhook": {
+        "title": "Live data from the EBikeData app (experimental)",
+        "description": "The iPhone app EBikeData can send the bike's live values (battery, speed, power, assist mode and more) to Home Assistant while it is connected to the bike over Bluetooth. They show up as \"Live …\" sensors on the bike's device. Experimental: values may be missing or arrive late.\n\nWebhook URL (enter it in EBikeData under Settings, Home Assistant):\n\n`{url}`\n\nThrough Home Assistant Cloud: `{cloud_url}`\n\n[Open in EBikeData on the iPhone]({deep_link})\n\nAnyone who knows this URL can send values, so keep it private. After switching it on, a notification shows the URL again (with a QR code if Home Assistant can draw one).",
+        "data": {
+          "live_webhook": "Receive live data from EBikeData (experimental)"
+        },
+        "data_description": {
+          "live_webhook": "Off by default. Switching it off stops receiving; the URL stays the same."
         }
       }
     }
@@ -290,6 +301,50 @@
       },
       "cobi_hub_activated_at": {
         "name": "Activated"
+      },
+      "live_battery_percent": {
+        "name": "Live battery level"
+      },
+      "live_remaining_energy": {
+        "name": "Live remaining energy"
+      },
+      "live_battery_temperature": {
+        "name": "Live battery temperature"
+      },
+      "live_speed": {
+        "name": "Live speed"
+      },
+      "live_assist_mode": {
+        "name": "Live assist mode"
+      },
+      "live_rider_power": {
+        "name": "Live rider power"
+      },
+      "live_motor_power": {
+        "name": "Live motor power"
+      },
+      "live_cadence": {
+        "name": "Live cadence"
+      },
+      "live_odometer": {
+        "name": "Live odometer"
+      },
+      "live_rider_share": {
+        "name": "Live rider share"
+      },
+      "live_slope": {
+        "name": "Live slope"
+      },
+      "live_status": {
+        "name": "Live status",
+        "state": {
+          "active": "Active",
+          "silent": "Connected, no values",
+          "disconnected": "Disconnected"
+        }
+      },
+      "live_last_update": {
+        "name": "Live last update"
       }
     },
     "number": {
@@ -303,6 +358,11 @@
     "date": {
       "service_due_date": {
         "name": "Service Due Date"
+      }
+    },
+    "device_tracker": {
+      "live_location": {
+        "name": "Live location"
       }
     }
   },

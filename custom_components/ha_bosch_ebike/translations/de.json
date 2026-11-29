@@ -60,7 +60,8 @@
       "init": {
         "menu_options": {
           "live_sensors": "Live-BLE-Sensoren konfigurieren",
-          "assign_activities": "Nicht zugeordnete Aktivitäten einem Bike zuweisen"
+          "assign_activities": "Nicht zugeordnete Aktivitäten einem Bike zuweisen",
+          "live_webhook": "Live-Daten von EBikeData (experimentell)"
         }
       },
       "assign_activities": {
@@ -80,6 +81,16 @@
         "data_description": {
           "live_odometer_entity": "Sensor mit dem Tachostand des eBikes in Kilometern (z. B. sensor.ebike_odometer_live).",
           "live_soc_entity": "Sensor mit dem Akku-Ladezustand in Prozent (z. B. sensor.ebike_battery_soc_live)."
+        }
+      },
+      "live_webhook": {
+        "title": "Live-Daten aus der App EBikeData (experimentell)",
+        "description": "Die iPhone-App EBikeData kann die Live-Werte des Bikes (Akku, Tempo, Leistung, Unterstützungsstufe und mehr) an Home Assistant schicken, solange sie per Bluetooth mit dem Bike verbunden ist. Sie erscheinen als „Live …“-Sensoren am Gerät des Bikes. Experimentell: Werte können fehlen oder verspätet ankommen.\n\nWebhook-URL (in EBikeData unter Einstellungen, Home Assistant eintragen):\n\n`{url}`\n\nÜber Home Assistant Cloud: `{cloud_url}`\n\n[Auf dem iPhone in EBikeData öffnen]({deep_link})\n\nWer diese URL kennt, kann Werte senden, also behalte sie für dich. Nach dem Einschalten zeigt eine Benachrichtigung die URL noch einmal (mit QR-Code, wenn Home Assistant einen zeichnen kann).",
+        "data": {
+          "live_webhook": "Live-Daten von EBikeData empfangen (experimentell)"
+        },
+        "data_description": {
+          "live_webhook": "Standard ist aus. Ausschalten beendet den Empfang, die URL bleibt gleich."
         }
       }
     }
@@ -290,6 +301,50 @@
       },
       "cobi_hub_activated_at": {
         "name": "Aktiviert am"
+      },
+      "live_battery_percent": {
+        "name": "Live-Akkustand"
+      },
+      "live_remaining_energy": {
+        "name": "Live-Restenergie"
+      },
+      "live_battery_temperature": {
+        "name": "Live-Akkutemperatur"
+      },
+      "live_speed": {
+        "name": "Live-Tempo"
+      },
+      "live_assist_mode": {
+        "name": "Live-Unterstützungsstufe"
+      },
+      "live_rider_power": {
+        "name": "Live-Fahrerleistung"
+      },
+      "live_motor_power": {
+        "name": "Live-Motorleistung"
+      },
+      "live_cadence": {
+        "name": "Live-Trittfrequenz"
+      },
+      "live_odometer": {
+        "name": "Live-Kilometerstand"
+      },
+      "live_rider_share": {
+        "name": "Live-Eigenanteil"
+      },
+      "live_slope": {
+        "name": "Live-Steigung"
+      },
+      "live_status": {
+        "name": "Live-Status",
+        "state": {
+          "active": "Aktiv",
+          "silent": "Verbunden, keine Werte",
+          "disconnected": "Getrennt"
+        }
+      },
+      "live_last_update": {
+        "name": "Live: Letzte Aktualisierung"
       }
     },
     "number": {
@@ -303,6 +358,11 @@
     "date": {
       "service_due_date": {
         "name": "Service-Fälligkeitsdatum"
+      }
+    },
+    "device_tracker": {
+      "live_location": {
+        "name": "Live-Standort"
       }
     }
   },

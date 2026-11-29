@@ -351,6 +351,9 @@ class BoschEBikeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # {start_soc, end_soc, duration_min} dicts, newest last, capped at
         # CHARGE_HISTORY_MAX_SESSIONS.
         self._charge_history: dict[str, list[dict[str, Any]]] = {}
+        # EBikeData live webhook (live_hub.LiveHub), set by async_setup_entry
+        # while the experimental option is on, else None.
+        self.live_hub: Any = None
 
     @property
     def is_bes2(self) -> bool:

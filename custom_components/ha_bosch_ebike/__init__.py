@@ -7,6 +7,7 @@ import copy
 import json
 import logging
 import os
+import secrets
 import uuid
 
 import aiohttp
@@ -42,9 +43,12 @@ from .const import (
     DEFAULT_SYSTEM,
     CONF_BES2_SERIAL,
     CONF_BES2_PART,
+    SYSTEM_SMART,
 )
 from .coordinator import BoschEBikeCoordinator
 from .device_lookup import device_for_bike, device_for_identifier
+from .live_hub import LiveHub, async_delete_cloudhook, async_dismiss_url_notification
+from .live_webhook import CONF_LIVE_WEBHOOK, CONF_LIVE_WEBHOOK_ID
 from .profile_extra import bike_label as _bike_label
 
 _LOGGER = logging.getLogger(__name__)
@@ -262,7 +266,29 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
 
+    # Live data from the iPhone app EBikeData (experimental, Smart System
+    # only). The webhook id is created once and kept in entry.data, so the
+    # URL stays the same over restarts and when the option is switched off
+    # and on again. Written before the update listener is registered, so it
+    # does not trigger a reload.
+    live_hub = None
+    if system == SYSTEM_SMART:
+        if not entry.data.get(CONF_LIVE_WEBHOOK_ID):
+            hass.config_entries.async_update_entry(
+                entry,
+                data={**entry.data, CONF_LIVE_WEBHOOK_ID: secrets.token_hex(16)},
+            )
+        if entry.options.get(CONF_LIVE_WEBHOOK):
+            live_hub = LiveHub(hass, entry, coordinator, entry.data[CONF_LIVE_WEBHOOK_ID])
+        else:
+            _remove_live_entities(hass, entry)
+    coordinator.live_hub = live_hub
+
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    if live_hub is not None:
+        live_hub.async_start()
+        entry.async_on_unload(live_hub.async_stop)
 
     # Retire the old account-level "ghost device" (issue #44 follow-up):
     # Battery Capacity used to attach to a fake device identified by
@@ -301,6 +327,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # persisted to the same on-disk store key.
     entry.async_on_unload(coordinator._cancel_odometer_floor_save)
     return True
+
+
+def _remove_live_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Drop the EBikeData "Live ..." entities once the option is off.
+
+    Otherwise they stay behind as "no longer provided" registry entries.
+    Matched exactly on their unique_ids (plain or shared-bike scoped).
+    """
+    from .live_webhook import ALL_SENSOR_KEYS, LIVE_LOCATION_KEY
+
+    keys = (*ALL_SENSOR_KEYS, LIVE_LOCATION_KEY)
+    registry = er.async_get(hass)
+    prefix = f"{entry.entry_id}_"
+    for reg_entry in er.async_entries_for_config_entry(registry, entry.entry_id):
+        uid = reg_entry.unique_id
+        if uid.startswith(prefix):
+            uid = uid[len(prefix):]
+        if any(uid.endswith(f"_{key}") for key in keys):
+            registry.async_remove(reg_entry.entity_id)
 
 
 # The only entry.data keys that change during normal operation: the
@@ -352,6 +397,10 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     from .no_bikes import issue_id
 
     ir.async_delete_issue(hass, DOMAIN, issue_id(entry.entry_id))
+
+    if webhook_id := entry.data.get(CONF_LIVE_WEBHOOK_ID):
+        async_dismiss_url_notification(hass, entry.entry_id)
+        await async_delete_cloudhook(hass, webhook_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

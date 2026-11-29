@@ -60,7 +60,8 @@
       "init": {
         "menu_options": {
           "live_sensors": "Nastavit živé BLE senzory",
-          "assign_activities": "Přiřadit nepřiřazené aktivity ke kolu"
+          "assign_activities": "Přiřadit nepřiřazené aktivity ke kolu",
+          "live_webhook": "Živá data z EBikeData (experimentální)"
         }
       },
       "assign_activities": {
@@ -80,6 +81,16 @@
         "data_description": {
           "live_odometer_entity": "Senzor se stavem tachometru kola v kilometrech (např. sensor.ebike_odometer_live).",
           "live_soc_entity": "Senzor se stavem nabití baterie kola v procentech (např. sensor.ebike_battery_soc_live)."
+        }
+      },
+      "live_webhook": {
+        "title": "Živá data z aplikace EBikeData (experimentální)",
+        "description": "Aplikace EBikeData pro iPhone může posílat živé hodnoty kola (baterie, rychlost, výkon, režim podpory a další) do Home Assistant, dokud je s kolem spojena přes Bluetooth. Zobrazí se jako senzory „Live …“ u zařízení kola. Experimentální: hodnoty mohou chybět nebo přijít se zpožděním.\n\nURL webhooku (zadejte ji v EBikeData v Nastavení, Home Assistant):\n\n`{url}`\n\nPřes Home Assistant Cloud: `{cloud_url}`\n\n[Otevřít v EBikeData na iPhonu]({deep_link})\n\nKdo tuto URL zná, může posílat hodnoty, proto ji nikomu nedávejte. Po zapnutí ukáže oznámení URL znovu (s QR kódem, pokud ho Home Assistant umí nakreslit).",
+        "data": {
+          "live_webhook": "Přijímat živá data z EBikeData (experimentální)"
+        },
+        "data_description": {
+          "live_webhook": "Ve výchozím stavu vypnuto. Vypnutím příjem skončí, URL zůstane stejná."
         }
       }
     }
@@ -290,6 +301,50 @@
       },
       "cobi_hub_activated_at": {
         "name": "Aktivováno"
+      },
+      "live_battery_percent": {
+        "name": "Live stav baterie"
+      },
+      "live_remaining_energy": {
+        "name": "Live zbývající energie"
+      },
+      "live_battery_temperature": {
+        "name": "Live teplota baterie"
+      },
+      "live_speed": {
+        "name": "Live rychlost"
+      },
+      "live_assist_mode": {
+        "name": "Live režim podpory"
+      },
+      "live_rider_power": {
+        "name": "Live výkon jezdce"
+      },
+      "live_motor_power": {
+        "name": "Live výkon motoru"
+      },
+      "live_cadence": {
+        "name": "Live kadence"
+      },
+      "live_odometer": {
+        "name": "Live stav tachometru"
+      },
+      "live_rider_share": {
+        "name": "Live podíl jezdce"
+      },
+      "live_slope": {
+        "name": "Live sklon"
+      },
+      "live_status": {
+        "name": "Live stav",
+        "state": {
+          "active": "Aktivní",
+          "silent": "Připojeno, bez hodnot",
+          "disconnected": "Odpojeno"
+        }
+      },
+      "live_last_update": {
+        "name": "Live poslední aktualizace"
       }
     },
     "number": {
@@ -303,6 +358,11 @@
     "date": {
       "service_due_date": {
         "name": "Datum servisu"
+      }
+    },
+    "device_tracker": {
+      "live_location": {
+        "name": "Live poloha"
       }
     }
   },

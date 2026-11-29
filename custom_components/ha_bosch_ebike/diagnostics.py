@@ -38,6 +38,8 @@ TO_REDACT = {
     # block below never dumps them; this is the safety net.
     "serial",
     "cobi_hubs",
+    # The EBikeData webhook id is the secret part of the webhook URL.
+    "live_webhook_id",
 }
 
 

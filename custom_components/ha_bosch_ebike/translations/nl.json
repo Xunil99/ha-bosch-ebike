@@ -60,7 +60,8 @@
       "init": {
         "menu_options": {
           "live_sensors": "Live BLE-sensoren configureren",
-          "assign_activities": "Niet-toegewezen activiteiten aan een fiets toewijzen"
+          "assign_activities": "Niet-toegewezen activiteiten aan een fiets toewijzen",
+          "live_webhook": "Livegegevens van EBikeData (experimenteel)"
         }
       },
       "assign_activities": {
@@ -80,6 +81,16 @@
         "data_description": {
           "live_odometer_entity": "Sensor met de kilometerstand van de eBike in kilometers (bijv. sensor.ebike_odometer_live).",
           "live_soc_entity": "Sensor met het accuniveau in procenten (bijv. sensor.ebike_battery_soc_live)."
+        }
+      },
+      "live_webhook": {
+        "title": "Livegegevens uit de app EBikeData (experimenteel)",
+        "description": "De iPhone-app EBikeData kan de livewaarden van de fiets (accu, snelheid, vermogen, ondersteuningsniveau en meer) naar Home Assistant sturen, zolang hij via Bluetooth met de fiets verbonden is. Ze verschijnen als \"Live …\"-sensoren bij het apparaat van de fiets. Experimenteel: waarden kunnen ontbreken of later binnenkomen.\n\nWebhook-URL (vul hem in EBikeData in onder Instellingen, Home Assistant):\n\n`{url}`\n\nVia Home Assistant Cloud: `{cloud_url}`\n\n[Op de iPhone in EBikeData openen]({deep_link})\n\nWie deze URL kent, kan waarden sturen, dus houd hem voor jezelf. Na het inschakelen toont een melding de URL nog een keer (met QR-code als Home Assistant er een kan tekenen).",
+        "data": {
+          "live_webhook": "Livegegevens van EBikeData ontvangen (experimenteel)"
+        },
+        "data_description": {
+          "live_webhook": "Standaard uit. Uitschakelen stopt het ontvangen, de URL blijft gelijk."
         }
       }
     }
@@ -290,6 +301,50 @@
       },
       "cobi_hub_activated_at": {
         "name": "Geactiveerd op"
+      },
+      "live_battery_percent": {
+        "name": "Live accuniveau"
+      },
+      "live_remaining_energy": {
+        "name": "Live resterende energie"
+      },
+      "live_battery_temperature": {
+        "name": "Live accutemperatuur"
+      },
+      "live_speed": {
+        "name": "Live snelheid"
+      },
+      "live_assist_mode": {
+        "name": "Live ondersteuningsniveau"
+      },
+      "live_rider_power": {
+        "name": "Live trapvermogen"
+      },
+      "live_motor_power": {
+        "name": "Live motorvermogen"
+      },
+      "live_cadence": {
+        "name": "Live trapfrequentie"
+      },
+      "live_odometer": {
+        "name": "Live kilometerstand"
+      },
+      "live_rider_share": {
+        "name": "Live eigen aandeel"
+      },
+      "live_slope": {
+        "name": "Live helling"
+      },
+      "live_status": {
+        "name": "Live status",
+        "state": {
+          "active": "Actief",
+          "silent": "Verbonden, geen waarden",
+          "disconnected": "Verbroken"
+        }
+      },
+      "live_last_update": {
+        "name": "Live laatste update"
       }
     },
     "number": {
@@ -303,6 +358,11 @@
     "date": {
       "service_due_date": {
         "name": "Service-vervaldatum"
+      }
+    },
+    "device_tracker": {
+      "live_location": {
+        "name": "Live locatie"
       }
     }
   },

@@ -54,6 +54,56 @@ async def async_setup_entry(
 
     async_add_entities(scope_for_entry(hass, entry, entities))
 
+    if coordinator.live_hub is not None:
+        _setup_live_location(hass, entry, coordinator, async_add_entities)
+
+
+def _setup_live_location(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    coordinator: BoschEBikeCoordinator,
+    async_add_entities: AddEntitiesCallback,
+) -> None:
+    """The EBikeData "Live location" tracker of each bike.
+
+    Only created once a location arrived (the app sends one only when the
+    user switched it on there). A tracker that exists in the entity registry
+    from an earlier location is created again right away, so it does not
+    show as orphaned after a restart.
+    """
+    from homeassistant.helpers import entity_registry as er
+
+    from .live_entities import LiveLocationTracker
+    from .live_webhook import LIVE_LOCATION_KEY
+
+    hub = coordinator.live_hub
+    names = {
+        bike["id"]: (bike.get("driveUnit") or {}).get("productName") or "eBike"
+        for bike in coordinator.data.get("bikes", [])
+        if bike.get("id")
+    }
+
+    def _add(bike_id: str) -> None:
+        if bike_id in hub.trackers or bike_id not in names:
+            return
+        hub.trackers.add(bike_id)
+        async_add_entities(
+            scope_for_entry(
+                hass, entry, [LiveLocationTracker(hub, bike_id, names[bike_id])]
+            )
+        )
+
+    registered = {
+        e.unique_id
+        for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+        if e.domain == "device_tracker"
+    }
+    for bike_id in names:
+        suffix = f"{bike_id}_{LIVE_LOCATION_KEY}"
+        if suffix in registered or f"{entry.entry_id}_{suffix}" in registered:
+            _add(bike_id)
+    hub.add_location_tracker = _add
+
 
 class BoschLastKnownLocationTracker(
     CoordinatorEntity[BoschEBikeCoordinator], TrackerEntity

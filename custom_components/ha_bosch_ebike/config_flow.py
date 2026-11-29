@@ -60,6 +60,7 @@ from .const import (
 )
 from .device_lookup import device_for_bike
 from .entry_title import unique_title
+from .live_webhook import CONF_LIVE_WEBHOOK, CONF_LIVE_WEBHOOK_ID, deep_link
 from .profile_extra import bike_label
 
 _LOGGER = logging.getLogger(__name__)
@@ -385,9 +386,16 @@ class BoschEBikeOptionsFlowHandler(OptionsFlow):
         )
         if self._bike_index >= len(self._bikes):
             _LOGGER.debug("Options flow finishing (no more bikes to show)")
-            return self.async_create_entry(
-                title="", data={CONF_LIVE_SENSORS: self._live_sensors}
-            )
+            # Keep every other option (the EBikeData webhook switch, for
+            # one); only the pre-#44 flat keys are dropped, since they now
+            # live per bike under CONF_LIVE_SENSORS.
+            options = {
+                k: v
+                for k, v in (self.config_entry.options or {}).items()
+                if k not in (CONF_LIVE_ODOMETER_ENTITY, CONF_LIVE_SOC_ENTITY)
+            }
+            options[CONF_LIVE_SENSORS] = self._live_sensors
+            return self.async_create_entry(title="", data=options)
         bike = self._bikes[self._bike_index]
         label = self._display_name_for_bike(bike)
         # Issue #44 follow-up: two bikes sharing the same drive-unit model
@@ -474,12 +482,63 @@ class BoschEBikeOptionsFlowHandler(OptionsFlow):
         self._activity_index = 0
         self._activity_assignments = {}
 
-        if not self._unassigned:
+        menu = ["live_sensors"]
+        if self._live_webhook_offered():
+            menu.append("live_webhook")
+        if self._unassigned:
+            menu.append("assign_activities")
+        if len(menu) == 1:
             return await self._async_show_bike_step()
 
-        return self.async_show_menu(
-            step_id="init",
-            menu_options=["live_sensors", "assign_activities"],
+        return self.async_show_menu(step_id="init", menu_options=menu)
+
+    def _live_webhook_offered(self) -> bool:
+        """EBikeData live data exist for the Smart System only."""
+        return (
+            self.config_entry.data.get(CONF_SYSTEM, SYSTEM_SMART) == SYSTEM_SMART
+            and bool(self.config_entry.data.get(CONF_LIVE_WEBHOOK_ID))
+        )
+
+    async def async_step_live_webhook(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Switch the EBikeData webhook on or off and show its URL."""
+        from .live_hub import (
+            async_dismiss_url_notification,
+            async_show_url_notification,
+            async_webhook_urls,
+        )
+
+        webhook_id = self.config_entry.data[CONF_LIVE_WEBHOOK_ID]
+        current = self.config_entry.options or {}
+        enabled_before = bool(current.get(CONF_LIVE_WEBHOOK))
+        if user_input is not None:
+            enabled = bool(user_input.get(CONF_LIVE_WEBHOOK))
+            if enabled and not enabled_before:
+                await async_show_url_notification(
+                    self.hass, self.config_entry.entry_id, webhook_id
+                )
+            elif not enabled:
+                async_dismiss_url_notification(self.hass, self.config_entry.entry_id)
+            return self.async_create_entry(
+                title="", data={**current, CONF_LIVE_WEBHOOK: enabled}
+            )
+
+        # The cloudhook is only created once the user switched it on.
+        urls = await async_webhook_urls(
+            self.hass, webhook_id, create_cloudhook=enabled_before
+        )
+        best = urls["cloud_url"] or urls["url"]
+        return self.async_show_form(
+            step_id="live_webhook",
+            data_schema=vol.Schema(
+                {vol.Optional(CONF_LIVE_WEBHOOK, default=enabled_before): bool}
+            ),
+            description_placeholders={
+                "url": urls["url"] or "-",
+                "cloud_url": urls["cloud_url"] or "-",
+                "deep_link": deep_link(best) if best else "-",
+            },
         )
 
     async def async_step_live_sensors(
