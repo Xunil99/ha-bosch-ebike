@@ -117,6 +117,21 @@ S'ils sont définis, l'intégration interroge à chaque mise à jour de sortie l
 
 Ces valeurs remplacent l'ancienne estimation par instantané dans les capteurs *Last Ride Distance*, *Battery Consumption Wh*, *consommation %*, etc. Si aucun échantillon BLE n'était disponible dans la fenêtre de tolérance (±5 min) au début ou à la fin de la sortie (vélo hors de portée), l'intégration retombe de manière transparente sur l'ancienne logique cloud. Les deux champs sont optionnels et indépendants – tu peux aussi n'en définir qu'un seul.
 
+### 🧪 Données en direct depuis l'app EBikeData (expérimental)
+
+L'app iPhone [EBikeData](https://apps.apple.com/fr/app/ebikedata/id6760475380) peut envoyer à Home Assistant les valeurs en direct de ton vélo Smart System tant qu'elle est connectée au vélo en Bluetooth : niveau de batterie, énergie restante, température de la batterie, vitesse, mode d'assistance, puissance du cycliste et du moteur, cadence, compteur kilométrique, part personnelle et pente. En option (à activer dans l'app), aussi la position.
+
+L’envoi vers Home Assistant est nouveau et arrive avec la prochaine bêta TestFlight d’EBikeData : [rejoindre la bêta](https://testflight.apple.com/join/wn9vcGV3).
+
+Mise en place :
+1. Ouvre **Paramètres → Appareils et services → Bosch eBike → Configurer → Live data from EBikeData (experimental)**.
+2. Active **Receive live data from EBikeData** et enregistre.
+3. Saisis l'URL du webhook affichée dans EBikeData sous **Compte → Home Assistant** : colle-la, scanne le code QR de la notification ou touche sur l'iPhone le lien « Open in EBikeData on the iPhone ». Avec Home Assistant Cloud, une URL cloud qui fonctionne aussi en déplacement est également proposée.
+
+Les valeurs apparaissent comme capteurs « Live … » sur l'appareil du vélo, avec « Live status » (actif, connecté sans valeurs, déconnecté), « Live last update » et, dès qu'une position arrive, le traceur « Live location ». Après 10 minutes sans message ou à la déconnexion, les valeurs deviennent « indisponibles ». L'app envoie au plus toutes les 15 secondes, et en arrière-plan seulement tant qu'elle tourne déjà en Bluetooth.
+
+L'URL est le mot de passe : quiconque la connaît peut envoyer des valeurs, ne la partage donc pas. Uniquement pour le Smart System, pas pour l'eBike System 2 ni COBI.
+
 ### Prérequis
 
 1. Un eBike avec **Bosch Smart System** (par ex. Performance Line CX, SX, etc.)

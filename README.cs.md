@@ -117,6 +117,21 @@ Pokud jsou nastavené, integrace si při každé aktualizaci jízdy vyžádá od
 
 Tyto hodnoty nahrazují dřívější odhad ze snapshotů v senzorech *Last Ride Distance*, *Battery Consumption Wh*, *spotřeba %* atd. Pokud na začátku nebo na konci jízdy nebyl v tolerančním okně (±5 min) k dispozici žádný BLE vzorek (kolo mimo dosah), integrace se transparentně vrátí ke staré cloudové logice. Obě pole jsou volitelná a nezávislá – klidně můžeš nastavit jen jedno z nich.
 
+### 🧪 Živá data z aplikace EBikeData (experimentální)
+
+Aplikace [EBikeData](https://apps.apple.com/cz/app/ebikedata/id6760475380) pro iPhone může posílat živé hodnoty vašeho kola se Smart System do Home Assistant, dokud je s kolem spojena přes Bluetooth: stav baterie, zbývající energii, teplotu baterie, rychlost, režim podpory, výkon jezdce a motoru, kadenci, stav tachometru, podíl jezdce a sklon. Volitelně (zapíná se v aplikaci) také polohu.
+
+Odesílání do Home Assistant je nové a přijde s další beta verzí EBikeData v TestFlight: [připojit se k betě](https://testflight.apple.com/join/wn9vcGV3).
+
+Nastavení:
+1. Otevřete **Nastavení → Zařízení a služby → Bosch eBike → Konfigurovat → Živá data z EBikeData (experimentální)**.
+2. Zapněte **Přijímat živá data z EBikeData** a uložte.
+3. Zobrazenou URL webhooku zadejte v EBikeData v **Účet → Home Assistant**: vložte ji, naskenujte QR kód z oznámení nebo na iPhonu klepněte na odkaz „Otevřít v EBikeData na iPhonu“. S Home Assistant Cloud je k dispozici i cloudová URL, která funguje i na cestách.
+
+Hodnoty se zobrazí jako senzory „Live …“ u zařízení kola, spolu s „Live stav“ (aktivní, připojeno bez hodnot, odpojeno), „Live poslední aktualizace“ a jakmile přijde poloha, také tracker „Live poloha“. Po 10 minutách bez zprávy nebo po odpojení jsou hodnoty „nedostupné“. Aplikace posílá nejvýše každých 15 sekund a na pozadí jen tehdy, když stejně běží přes Bluetooth.
+
+URL je heslo: kdo ji zná, může posílat hodnoty, proto ji nikomu nedávejte. Jen pro Smart System, ne pro eBike System 2 ani COBI.
+
 ### Předpoklady
 
 1. eBike s **Bosch Smart System** (např. Performance Line CX, SX atd.)

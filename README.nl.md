@@ -117,6 +117,21 @@ Zijn deze ingesteld, dan vraagt de integratie bij elke tour-update de HA-recorde
 
 Deze waarden vervangen de eerdere snapshot-schatting in de sensoren *Last Ride Distance*, *Battery Consumption Wh*, *verbruik %* enz. Was er bij tourstart of -einde geen BLE-sample binnen het tolerantievenster (±5 min) beschikbaar (fiets buiten bereik), dan valt de integratie transparant terug op de oude cloud-logica. Beide velden zijn optioneel en onafhankelijk – je kunt ook maar één van beide instellen.
 
+### 🧪 Livegegevens uit de app EBikeData (experimenteel)
+
+De iPhone-app [EBikeData](https://apps.apple.com/nl/app/ebikedata/id6760475380) kan de livewaarden van je Smart System-fiets naar Home Assistant sturen, zolang hij via Bluetooth met de fiets verbonden is: accuniveau, resterende energie, accutemperatuur, snelheid, ondersteuningsniveau, trap- en motorvermogen, trapfrequentie, kilometerstand, eigen aandeel en helling. Optioneel (in de app in te schakelen) ook de locatie.
+
+Het versturen naar Home Assistant is nieuw en komt met de volgende TestFlight-bèta van EBikeData: [doe mee aan de bèta](https://testflight.apple.com/join/wn9vcGV3).
+
+Zo stel je het in:
+1. Open **Instellingen → Apparaten & diensten → Bosch eBike → Configureren → Livegegevens van EBikeData (experimenteel)**.
+2. Zet **Livegegevens van EBikeData ontvangen** aan en sla op.
+3. Vul de getoonde webhook-URL in EBikeData in onder **Account → Home Assistant**: plakken, de QR-code uit de melding scannen of op de iPhone op de link „Op de iPhone in EBikeData openen” tikken. Met Home Assistant Cloud is er ook een cloud-URL die onderweg werkt.
+
+De waarden verschijnen als „Live …”-sensoren bij het apparaat van de fiets, samen met „Live status” (actief, verbonden zonder waarden, verbroken), „Live laatste update” en, zodra er een locatie binnenkomt, de tracker „Live locatie”. Na 10 minuten zonder bericht of bij het verbreken worden de waarden „niet beschikbaar”. De app stuurt hoogstens elke 15 seconden, en op de achtergrond alleen zolang hij toch al via Bluetooth draait.
+
+De URL is het wachtwoord: wie hem kent, kan waarden sturen, dus deel hem niet. Alleen voor het Smart System, niet voor eBike System 2 of COBI.
+
 ### Vereisten
 
 1. Een eBike met **Bosch Smart System** (bijv. Performance Line CX, SX, enz.)

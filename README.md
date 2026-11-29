@@ -165,6 +165,21 @@ Ist zusätzlich ein **Live-Tachostand-Sensor** (siehe oben) für das Bike hinter
 
 <a name="de-setup"></a>
 
+### 🧪 Live-Daten aus der App EBikeData (experimentell)
+
+Die iPhone-App [EBikeData](https://apps.apple.com/de/app/ebikedata/id6760475380) kann die Live-Werte deines Smart-System-Bikes an Home Assistant schicken, solange sie per Bluetooth mit dem Bike verbunden ist: Akkustand, Restenergie, Akkutemperatur, Tempo, Unterstützungsstufe, Fahrer- und Motorleistung, Trittfrequenz, Kilometerstand, Eigenanteil und Steigung. Optional (in der App einzuschalten) auch den Standort.
+
+Die Übertragung an Home Assistant ist neu und kommt mit der nächsten TestFlight-Beta von EBikeData: [Beta beitreten](https://testflight.apple.com/join/wn9vcGV3).
+
+So richtest du es ein:
+1. **Einstellungen → Geräte & Dienste → Bosch eBike → Konfigurieren → Live-Daten von EBikeData (experimentell)** öffnen.
+2. Den Schalter **Live-Daten von EBikeData empfangen** einschalten und speichern.
+3. Die angezeigte Webhook-URL in EBikeData unter **Konto → Home Assistant** eintragen: einfügen, den QR-Code aus der Benachrichtigung scannen oder auf dem iPhone den Link „Auf dem iPhone in EBikeData öffnen“ antippen. Mit Home Assistant Cloud steht zusätzlich eine Cloud-URL bereit, die auch unterwegs funktioniert.
+
+Die Werte erscheinen als „Live …“-Sensoren am Gerät des Bikes, dazu „Live-Status“ (aktiv, verbunden ohne Werte, getrennt), „Live: Letzte Aktualisierung“ und, sobald ein Standort kommt, der Tracker „Live-Standort“. Nach 10 Minuten ohne Nachricht oder beim Trennen werden die Werte „nicht verfügbar“. Die App sendet höchstens alle 15 Sekunden und im Hintergrund nur, solange sie ohnehin per Bluetooth läuft.
+
+Die URL ist das Passwort: Wer sie kennt, kann Werte senden. Gib sie nicht weiter. Nur für das Smart System, nicht für eBike System 2 oder COBI.
+
 ### Voraussetzungen
 
 1. Ein eBike mit **Bosch Smart System** (z. B. Performance Line CX, SX, etc.) - für **eBike System 2 (BES2)** siehe Hinweis direkt unten
@@ -1105,6 +1120,21 @@ The `Odometer` sensor never shows a lower value than before, even if a single cl
 If a **live odometer sensor** (see above) is also linked for that bike, its current value feeds into this floor too, with two safeguards: the live value only counts if it **changed recently** (within the last 2 hours) and is **not implausibly far** above the previous value (max. 500 km ahead). This way the odometer shows the correct, current mileage as soon as the bike reconnects at home, instead of waiting hours for the next Bosch cloud sync. From v1.19.31, a change on the live sensor updates the display immediately (previously it only took effect at the next scheduled 30-minute cloud poll).
 
 <a name="en-setup"></a>
+
+### 🧪 Live data from the EBikeData app (experimental)
+
+The iPhone app [EBikeData](https://apps.apple.com/app/ebikedata/id6760475380) can send the live values of your Smart System bike to Home Assistant while it is connected to the bike over Bluetooth: battery level, remaining energy, battery temperature, speed, assist mode, rider and motor power, cadence, odometer, rider share and slope. Optionally (switched on in the app) also the location.
+
+Sending to Home Assistant is new and comes with the next TestFlight beta of EBikeData: [join the beta](https://testflight.apple.com/join/wn9vcGV3).
+
+How to set it up:
+1. Open **Settings → Devices & services → Bosch eBike → Configure → Live data from EBikeData (experimental)**.
+2. Switch on **Receive live data from EBikeData** and save.
+3. Enter the webhook URL shown there in EBikeData under **Account → Home Assistant**: paste it, scan the QR code from the notification, or tap the "Open in EBikeData on the iPhone" link on the iPhone. With Home Assistant Cloud there is also a cloud URL that works on the road.
+
+The values show up as "Live …" sensors on the bike's device, together with "Live status" (active, connected without values, disconnected), "Live last update" and, once a location arrives, the "Live location" tracker. After 10 minutes without a message or on disconnect the values become unavailable. The app sends at most every 15 seconds, and in the background only while it is running over Bluetooth anyway.
+
+The URL is the password: anyone who knows it can send values, so keep it private. Smart System only, not eBike System 2 or COBI.
 
 ### Prerequisites
 
