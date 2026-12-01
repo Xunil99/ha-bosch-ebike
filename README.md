@@ -303,6 +303,8 @@ tile_layer_url: "http://10.0.0.100:49765/tile/{z}/{x}/{y}.png"
 tile_layer_attribution: "© Mein eigener OSM Server"
 ```
 
+Die eigene Adresse ersetzt nur den Kartenstil „OSM“, Topo und Satellit bleiben unverändert. Rufst du Home Assistant über https auf (Nabu Casa, Reverse Proxy), muss auch der Kachelserver über https erreichbar sein, sonst blockiert der Browser die Kacheln. `tile_layer_attribution` wird gespeichert, aber derzeit nicht auf der Karte angezeigt.
+
 **Die Karte zeigt:**
 - GPS-Track mit geschwindigkeitsabhängiger Farbcodierung (blau → grün → gelb → rot)
 - Start-Marker (grün) und Ziel-Marker (rot)
@@ -1265,6 +1267,8 @@ If you want to use a self-hosted OSM tile server (or an alternative tile provide
 tile_layer_url: "http://10.0.0.100:49765/tile/{z}/{x}/{y}.png"
 tile_layer_attribution: "© My OSM Server"
 ```
+
+The custom URL only replaces the "OSM" map style; Topo and Satellite stay unchanged. If you open Home Assistant via https (Nabu Casa, reverse proxy), the tile server must be reachable via https as well, otherwise the browser blocks the tiles. `tile_layer_attribution` is stored but currently not shown on the map.
 
 **The card shows:**
 - GPS track with speed-based color coding (blue → green → yellow → red)
