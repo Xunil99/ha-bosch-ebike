@@ -84,6 +84,31 @@ const MAP_STYLES = {
   }
 };
 
+/**
+ * Resolve a basemap style definition, allowing cards to override the default
+ * OSM tile server via `tile_layer_url` (and optional `tile_layer_attribution`).
+ */
+function resolveBaseLayerStyle(styleKey, config = null) {
+  const base = MAP_STYLES[styleKey] || MAP_STYLES.osm;
+  const customUrl = config && typeof config.tile_layer_url === "string"
+    ? config.tile_layer_url.trim()
+    : "";
+  if ((!styleKey || styleKey === "osm") && customUrl) {
+    const customAttr = typeof config.tile_layer_attribution === "string"
+      ? config.tile_layer_attribution.trim()
+      : "";
+    return {
+      ...base,
+      url: customUrl,
+      options: {
+        ...base.options,
+        attribution: customAttr || base.options?.attribution || "&copy; OpenStreetMap contributors",
+      },
+    };
+  }
+  return base;
+}
+
 const LEAFLET_INLINE_CSS = `
 .leaflet-pane, .leaflet-tile, .leaflet-marker-icon, .leaflet-marker-shadow,
 .leaflet-tile-container, .leaflet-pane > svg, .leaflet-pane > canvas,
@@ -1156,6 +1181,8 @@ class BoschEBikeMapCard extends HTMLElement {
 
   setConfig(config) {
     const prevRadius = this._wikiRadius;
+    const prevTileUrl = this._config?.tile_layer_url;
+    const prevTileAttr = this._config?.tile_layer_attribution;
     this._config = { height: config.height || 400, ...config };
     // Allow pinning the card to a specific account / bike via Lovelace config.
     // When set, the corresponding dropdown is hidden and the filter is locked.
@@ -1208,6 +1235,10 @@ class BoschEBikeMapCard extends HTMLElement {
       }
       if (this._activities.length) this._show(0, true);
       this._updateBatteryBadge();
+      if (prevTileUrl !== this._config.tile_layer_url || prevTileAttr !== this._config.tile_layer_attribution) {
+        if (this._map) this._applyBaseLayer(this._map, "inline", true);
+        if (this._fullscreenMap) this._applyBaseLayer(this._fullscreenMap, "fullscreen", true);
+      }
     }
   }
 
@@ -2465,7 +2496,7 @@ class BoschEBikeMapCard extends HTMLElement {
 
 
   _styleDef(styleKey = this._mapStyle) {
-    return MAP_STYLES[styleKey] || MAP_STYLES.osm;
+    return resolveBaseLayerStyle(styleKey, this._config);
   }
 
   _updateStyleButtons() {
@@ -4165,6 +4196,8 @@ class BoschEBikeHeatmapCard extends HTMLElement {
   }
 
   setConfig(config) {
+    const prevTileUrl = this._config?.tile_layer_url;
+    const prevTileAttr = this._config?.tile_layer_attribution;
     this._config = {
       height: config.height || 500,
       ...config,
@@ -4186,13 +4219,15 @@ class BoschEBikeHeatmapCard extends HTMLElement {
     // that switcher this is a static config value, no live toggle buttons.
     const newMapStyle = MAP_STYLES[config.map_style] ? config.map_style : "osm";
     const mapStyleChanged = this._mapStyle !== newMapStyle;
+    const tileConfigChanged = prevTileUrl !== this._config.tile_layer_url
+      || prevTileAttr !== this._config.tile_layer_attribution;
     this._mapStyle = newMapStyle;
     if (this._ready) {
       this._applyHeatTitle();
       this._populateFilters();
       this._renderTracks();
-      if (mapStyleChanged && this._map && this._baseLayer) {
-        const def = MAP_STYLES[this._mapStyle];
+      if ((mapStyleChanged || tileConfigChanged) && this._map && this._baseLayer) {
+        const def = resolveBaseLayerStyle(this._mapStyle, this._config);
         this._map.removeLayer(this._baseLayer);
         this._baseLayer = window.L.tileLayer(def.url, def.options).addTo(this._map);
       }
@@ -4609,7 +4644,7 @@ class BoschEBikeHeatmapCard extends HTMLElement {
       attributionControl: false,
       preferCanvas: true,
     }).setView([48.7, 12.4], 6);
-    const def = MAP_STYLES[this._mapStyle] || MAP_STYLES.osm;
+    const def = resolveBaseLayerStyle(this._mapStyle, this._config);
     this._baseLayer = Leaflet.tileLayer(def.url, def.options).addTo(this._map);
     this._tracksGroup = Leaflet.layerGroup().addTo(this._map);
 
@@ -13147,8 +13182,16 @@ class BoschEBikeRoutePlannerCard extends HTMLElement {
   }
 
   setConfig(config) {
+    const prevTileUrl = this._config?.tile_layer_url;
+    const prevTileAttr = this._config?.tile_layer_attribution;
     this._config = { height: config.height || 480, ...config };
     if (this._domBuilt) this._applyTitle();
+    if ((prevTileUrl !== this._config.tile_layer_url || prevTileAttr !== this._config.tile_layer_attribution)
+        && this._map && this._baseLayer && window.L) {
+      const def = resolveBaseLayerStyle("osm", this._config);
+      this._map.removeLayer(this._baseLayer);
+      this._baseLayer = window.L.tileLayer(def.url, def.options).addTo(this._map);
+    }
   }
 
   set hass(hass) {
@@ -13506,7 +13549,7 @@ class BoschEBikeRoutePlannerCard extends HTMLElement {
       attributionControl: false,
       preferCanvas: true,
     }).setView([Number.isFinite(lat) ? lat : 48.7, Number.isFinite(lon) ? lon : 12.4], 13);
-    const def = MAP_STYLES.osm;
+    const def = resolveBaseLayerStyle("osm", this._config);
     this._baseLayer = Leaflet.tileLayer(def.url, def.options).addTo(this._map);
     this._routeGroup = Leaflet.layerGroup().addTo(this._map);
     this._poiGroup = Leaflet.layerGroup().addTo(this._map);
