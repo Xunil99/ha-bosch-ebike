@@ -296,6 +296,13 @@ Alle drei `show_*`-Flags sind standardmäßig aktiv (sichtbar); einzeln auf `fal
 
 > **Hinweis:** Bei `show_nav: false` erscheinen als Ersatz kompakte ◀▶-Pfeile im Statistikbereich unterhalb der Karte, damit weiterhin zwischen Fahrten gewechselt werden kann.
 
+Wer einen eigenen lokalen OSM-Kachelserver (oder einen alternativen Tile-Provider) nutzen möchte, kann in der Map-, Heatmap- und Route-Planner-Card optional `tile_layer_url` und `tile_layer_attribution` setzen:
+
+```yaml
+tile_layer_url: "http://10.0.0.100:49765/tile/{z}/{x}/{y}.png"
+tile_layer_attribution: "© Mein eigener OSM Server"
+```
+
 **Die Karte zeigt:**
 - GPS-Track mit geschwindigkeitsabhängiger Farbcodierung (blau → grün → gelb → rot)
 - Start-Marker (grün) und Ziel-Marker (rot)
@@ -1251,6 +1258,13 @@ show_sort: true
 All three `show_*` flags are visible by default; set any of them to `false` to hide the header, date navigator or sort dropdown respectively. `show_nav` controls both the embedded and the fullscreen navigator.
 
 > **Note:** With `show_nav: false`, compact ◀▶ arrows appear instead in the stats area below the map, so switching between rides is still possible.
+
+If you want to use a self-hosted OSM tile server (or an alternative tile provider), you can optionally set `tile_layer_url` and `tile_layer_attribution` on the Map, Heatmap, and Route Planner cards:
+
+```yaml
+tile_layer_url: "http://10.0.0.100:49765/tile/{z}/{x}/{y}.png"
+tile_layer_attribution: "© My OSM Server"
+```
 
 **The card shows:**
 - GPS track with speed-based color coding (blue → green → yellow → red)
