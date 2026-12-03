@@ -61,7 +61,7 @@
         "menu_options": {
           "live_sensors": "Nastavit živé BLE senzory",
           "assign_activities": "Přiřadit nepřiřazené aktivity ke kolu",
-          "live_webhook": "Živá data z EBikeData (experimentální)"
+          "live_webhook": "Živá data z EBikeData"
         }
       },
       "assign_activities": {
@@ -84,10 +84,10 @@
         }
       },
       "live_webhook": {
-        "title": "Živá data z aplikace EBikeData (experimentální)",
+        "title": "Živá data z aplikace EBikeData",
         "description": "Aplikace EBikeData pro iPhone může posílat živé hodnoty kola (baterie, rychlost, výkon, režim podpory a další) do Home Assistant, dokud je s kolem spojena přes Bluetooth. Zobrazí se jako senzory „Live …“ u zařízení kola. Experimentální: hodnoty mohou chybět nebo přijít se zpožděním.\n\nURL webhooku (zadejte ji v EBikeData v Nastavení, Home Assistant):\n\n`{url}`\n\nPřes Home Assistant Cloud: `{cloud_url}`\n\n[Otevřít v EBikeData na iPhonu]({deep_link})\n\nKdo tuto URL zná, může posílat hodnoty, proto ji nikomu nedávejte. Po zapnutí ukáže oznámení URL znovu (s QR kódem, pokud ho Home Assistant umí nakreslit).",
         "data": {
-          "live_webhook": "Přijímat živá data z EBikeData (experimentální)"
+          "live_webhook": "Přijímat živá data z EBikeData"
         },
         "data_description": {
           "live_webhook": "Ve výchozím stavu vypnuto. Vypnutím příjem skončí, URL zůstane stejná."

@@ -51,7 +51,7 @@ Ces entités n'existent tout simplement pas pour les vélos BES2.
 
 ### 🆕 COBI (SmartphoneHub, bêta)
 
-À partir de la version 1.20.0b1 (préversion), l'intégration lit aussi **COBI**, à savoir le **SmartphoneHub avec l'app COBI.Bike**. Bosch propose pour cela une interface dédiée dans le portail Data Act, l'« Activity & Hub API (COBI) ». Smart System et eBike System 2 ne changent pas : le système se choisit pour chaque entrée de l'intégration.
+À partir de la version 1.20.0, l'intégration lit aussi **COBI**, à savoir le **SmartphoneHub avec l'app COBI.Bike**. Bosch propose pour cela une interface dédiée dans le portail Data Act, l'« Activity & Hub API (COBI) ». Smart System et eBike System 2 ne changent pas : le système se choisit pour chaque entrée de l'intégration.
 
 **Ce que tu obtiens**
 
@@ -117,14 +117,14 @@ S'ils sont définis, l'intégration interroge à chaque mise à jour de sortie l
 
 Ces valeurs remplacent l'ancienne estimation par instantané dans les capteurs *Last Ride Distance*, *Battery Consumption Wh*, *consommation %*, etc. Si aucun échantillon BLE n'était disponible dans la fenêtre de tolérance (±5 min) au début ou à la fin de la sortie (vélo hors de portée), l'intégration retombe de manière transparente sur l'ancienne logique cloud. Les deux champs sont optionnels et indépendants – tu peux aussi n'en définir qu'un seul.
 
-### 🧪 Données en direct depuis l'app EBikeData (expérimental)
+### 🆕 Données en direct depuis l'app EBikeData
 
 L'app iPhone [EBikeData](https://apps.apple.com/fr/app/ebikedata/id6760475380) peut envoyer à Home Assistant les valeurs en direct de ton vélo Smart System tant qu'elle est connectée au vélo en Bluetooth : niveau de batterie, énergie restante, température de la batterie, vitesse, mode d'assistance, puissance du cycliste et du moteur, cadence, compteur kilométrique, part personnelle et pente. En option (à activer dans l'app), aussi la position.
 
-L’envoi vers Home Assistant est nouveau et arrive avec la prochaine bêta TestFlight d’EBikeData : [rejoindre la bêta](https://testflight.apple.com/join/wn9vcGV3).
+Le côté app arrive avec EBikeData 2.2. En attendant que cette version soit sur l’App Store, elle est disponible en bêta TestFlight : [rejoindre la bêta](https://testflight.apple.com/join/wn9vcGV3).
 
 Mise en place :
-1. Ouvre **Paramètres → Appareils et services → Bosch eBike → Configurer → Live data from EBikeData (experimental)**.
+1. Ouvre **Paramètres → Appareils et services → Bosch eBike → Configurer → Live data from EBikeData**.
 2. Active **Receive live data from EBikeData** et enregistre.
 3. Saisis l'URL du webhook affichée dans EBikeData sous **Compte → Home Assistant** : colle-la, scanne le code QR de la notification ou touche sur l'iPhone le lien « Open in EBikeData on the iPhone ». Avec Home Assistant Cloud, une URL cloud qui fonctionne aussi en déplacement est également proposée.
 

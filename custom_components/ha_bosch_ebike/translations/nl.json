@@ -61,7 +61,7 @@
         "menu_options": {
           "live_sensors": "Live BLE-sensoren configureren",
           "assign_activities": "Niet-toegewezen activiteiten aan een fiets toewijzen",
-          "live_webhook": "Livegegevens van EBikeData (experimenteel)"
+          "live_webhook": "Livegegevens van EBikeData"
         }
       },
       "assign_activities": {
@@ -84,10 +84,10 @@
         }
       },
       "live_webhook": {
-        "title": "Livegegevens uit de app EBikeData (experimenteel)",
+        "title": "Livegegevens uit de app EBikeData",
         "description": "De iPhone-app EBikeData kan de livewaarden van de fiets (accu, snelheid, vermogen, ondersteuningsniveau en meer) naar Home Assistant sturen, zolang hij via Bluetooth met de fiets verbonden is. Ze verschijnen als \"Live …\"-sensoren bij het apparaat van de fiets. Experimenteel: waarden kunnen ontbreken of later binnenkomen.\n\nWebhook-URL (vul hem in EBikeData in onder Instellingen, Home Assistant):\n\n`{url}`\n\nVia Home Assistant Cloud: `{cloud_url}`\n\n[Op de iPhone in EBikeData openen]({deep_link})\n\nWie deze URL kent, kan waarden sturen, dus houd hem voor jezelf. Na het inschakelen toont een melding de URL nog een keer (met QR-code als Home Assistant er een kan tekenen).",
         "data": {
-          "live_webhook": "Livegegevens van EBikeData ontvangen (experimenteel)"
+          "live_webhook": "Livegegevens van EBikeData ontvangen"
         },
         "data_description": {
           "live_webhook": "Standaard uit. Uitschakelen stopt het ontvangen, de URL blijft gelijk."

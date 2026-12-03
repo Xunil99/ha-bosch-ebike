@@ -51,7 +51,7 @@ Tyto entity pro kola s BES2 jednoduše neexistují.
 
 ### 🆕 COBI (SmartphoneHub, beta)
 
-Od verze 1.20.0b1 (předběžná verze) integrace čte také **COBI**, tedy **SmartphoneHub s aplikací COBI.Bike**. Bosch k tomu nabízí na portálu Data Act vlastní rozhraní, „Activity & Hub API (COBI)“. Smart System a eBike System 2 se nemění: systém se volí pro každou položku integrace zvlášť.
+Od verze 1.20.0 integrace čte také **COBI**, tedy **SmartphoneHub s aplikací COBI.Bike**. Bosch k tomu nabízí na portálu Data Act vlastní rozhraní, „Activity & Hub API (COBI)“. Smart System a eBike System 2 se nemění: systém se volí pro každou položku integrace zvlášť.
 
 **Co získáš**
 
@@ -117,14 +117,14 @@ Pokud jsou nastavené, integrace si při každé aktualizaci jízdy vyžádá od
 
 Tyto hodnoty nahrazují dřívější odhad ze snapshotů v senzorech *Last Ride Distance*, *Battery Consumption Wh*, *spotřeba %* atd. Pokud na začátku nebo na konci jízdy nebyl v tolerančním okně (±5 min) k dispozici žádný BLE vzorek (kolo mimo dosah), integrace se transparentně vrátí ke staré cloudové logice. Obě pole jsou volitelná a nezávislá – klidně můžeš nastavit jen jedno z nich.
 
-### 🧪 Živá data z aplikace EBikeData (experimentální)
+### 🆕 Živá data z aplikace EBikeData
 
 Aplikace [EBikeData](https://apps.apple.com/cz/app/ebikedata/id6760475380) pro iPhone může posílat živé hodnoty vašeho kola se Smart System do Home Assistant, dokud je s kolem spojena přes Bluetooth: stav baterie, zbývající energii, teplotu baterie, rychlost, režim podpory, výkon jezdce a motoru, kadenci, stav tachometru, podíl jezdce a sklon. Volitelně (zapíná se v aplikaci) také polohu.
 
-Odesílání do Home Assistant je nové a přijde s další beta verzí EBikeData v TestFlight: [připojit se k betě](https://testflight.apple.com/join/wn9vcGV3).
+Strana aplikace přichází s EBikeData 2.2. Dokud tato verze nebude v App Storu, je k dispozici jako beta v TestFlight: [připojit se k betě](https://testflight.apple.com/join/wn9vcGV3).
 
 Nastavení:
-1. Otevřete **Nastavení → Zařízení a služby → Bosch eBike → Konfigurovat → Živá data z EBikeData (experimentální)**.
+1. Otevřete **Nastavení → Zařízení a služby → Bosch eBike → Konfigurovat → Živá data z EBikeData**.
 2. Zapněte **Přijímat živá data z EBikeData** a uložte.
 3. Zobrazenou URL webhooku zadejte v EBikeData v **Účet → Home Assistant**: vložte ji, naskenujte QR kód z oznámení nebo na iPhonu klepněte na odkaz „Otevřít v EBikeData na iPhonu“. S Home Assistant Cloud je k dispozici i cloudová URL, která funguje i na cestách.
 

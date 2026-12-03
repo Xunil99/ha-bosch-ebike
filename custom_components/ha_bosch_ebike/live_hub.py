@@ -248,8 +248,8 @@ def _qr_svg_data_uri(text: str) -> str | None:
 _NOTIFICATION_TEXT = {
     "de": {
         "title": "Bosch eBike: Live-Daten von EBikeData",
-        "intro": "Der Empfang der Live-Daten ist eingeschaltet (experimentell). "
-        "Trage diese Adresse in EBikeData ein (Einstellungen, Home Assistant):",
+        "intro": "Der Empfang der Live-Daten ist eingeschaltet. "
+        "Trage diese Adresse in EBikeData ein (Konto, Home Assistant):",
         "cloud": "Über Home Assistant Cloud (auch unterwegs):",
         "link": "Auf dem iPhone in EBikeData öffnen",
         "qr": "Oder scanne den QR-Code in EBikeData:",
@@ -258,8 +258,8 @@ _NOTIFICATION_TEXT = {
     },
     "en": {
         "title": "Bosch eBike: live data from EBikeData",
-        "intro": "Receiving live data is switched on (experimental). Enter this "
-        "address in EBikeData (Settings, Home Assistant):",
+        "intro": "Receiving live data is switched on. Enter this "
+        "address in EBikeData (Account, Home Assistant):",
         "cloud": "Through Home Assistant Cloud (also on the road):",
         "link": "Open in EBikeData on the iPhone",
         "qr": "Or scan the QR code in EBikeData:",
@@ -268,8 +268,8 @@ _NOTIFICATION_TEXT = {
     },
     "nl": {
         "title": "Bosch eBike: livegegevens van EBikeData",
-        "intro": "Het ontvangen van livegegevens staat aan (experimenteel). Vul dit "
-        "adres in EBikeData in (Instellingen, Home Assistant):",
+        "intro": "Het ontvangen van livegegevens staat aan. Vul dit "
+        "adres in EBikeData in (Account, Home Assistant):",
         "cloud": "Via Home Assistant Cloud (ook onderweg):",
         "link": "Op de iPhone in EBikeData openen",
         "qr": "Of scan de QR-code in EBikeData:",
@@ -278,8 +278,8 @@ _NOTIFICATION_TEXT = {
     },
     "cs": {
         "title": "Bosch eBike: živá data z EBikeData",
-        "intro": "Příjem živých dat je zapnutý (experimentální). Zadejte tuto "
-        "adresu v EBikeData (Nastavení, Home Assistant):",
+        "intro": "Příjem živých dat je zapnutý. Zadejte tuto "
+        "adresu v EBikeData (Účet, Home Assistant):",
         "cloud": "Přes Home Assistant Cloud (i na cestách):",
         "link": "Otevřít v EBikeData na iPhonu",
         "qr": "Nebo naskenujte QR kód v EBikeData:",

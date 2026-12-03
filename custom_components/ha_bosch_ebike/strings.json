@@ -61,7 +61,7 @@
         "menu_options": {
           "live_sensors": "Configure live BLE sensors",
           "assign_activities": "Assign unassigned activities to a bike",
-          "live_webhook": "Live data from EBikeData (experimental)"
+          "live_webhook": "Live data from EBikeData"
         }
       },
       "assign_activities": {
@@ -84,10 +84,10 @@
         }
       },
       "live_webhook": {
-        "title": "Live data from the EBikeData app (experimental)",
+        "title": "Live data from the EBikeData app",
         "description": "The iPhone app EBikeData can send the bike's live values (battery, speed, power, assist mode and more) to Home Assistant while it is connected to the bike over Bluetooth. They show up as \"Live …\" sensors on the bike's device. Experimental: values may be missing or arrive late.\n\nWebhook URL (enter it in EBikeData under Settings, Home Assistant):\n\n`{url}`\n\nThrough Home Assistant Cloud: `{cloud_url}`\n\n[Open in EBikeData on the iPhone]({deep_link})\n\nAnyone who knows this URL can send values, so keep it private. After switching it on, a notification shows the URL again (with a QR code if Home Assistant can draw one).",
         "data": {
-          "live_webhook": "Receive live data from EBikeData (experimental)"
+          "live_webhook": "Receive live data from EBikeData"
         },
         "data_description": {
           "live_webhook": "Off by default. Switching it off stops receiving; the URL stays the same."
