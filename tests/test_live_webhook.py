@@ -8,6 +8,7 @@ every Live key has a translated name in every language.
 """
 import importlib.util
 import json
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -18,6 +19,8 @@ _spec = importlib.util.spec_from_file_location(
     "live_webhook", _INTEGRATION / "live_webhook.py"
 )
 lw = importlib.util.module_from_spec(_spec)
+# dataclasses looks the module up in sys.modules (Python 3.13 fails without it)
+sys.modules[_spec.name] = lw
 _spec.loader.exec_module(lw)
 
 EXAMPLE = {
