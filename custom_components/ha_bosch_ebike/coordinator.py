@@ -1524,6 +1524,10 @@ class BoschEBikeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             text = self._describe_fetch_error(err)
             scope = getattr(self.api, "access_token_scope", None)
             scope_text = f" [access token scope: {scope}]" if scope else ""
+            # Issue #101: COBI finds the rider by "bosch-id"; names only, never values.
+            ids = getattr(self.api, "access_token_user_ids", None)
+            if scope and isinstance(ids, list):
+                scope_text = f" [access token scope: {scope}; user ids: {', '.join(ids) or 'none'}]"
             if getattr(err, "status", None) == 401:
                 raise UpdateFailed(
                     f"Error fetching COBI hubs: {text}{scope_text}"

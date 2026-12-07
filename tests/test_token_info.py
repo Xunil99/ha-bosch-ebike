@@ -20,6 +20,7 @@ _spec = importlib.util.spec_from_file_location("token_info", _path)
 token_info = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(token_info)
 token_scope = token_info.token_scope
+token_user_ids = getattr(token_info, "token_user_ids", None)
 
 
 def _b64(obj) -> str:
@@ -66,6 +67,22 @@ def test_anything_that_is_not_a_jwt_gives_none_and_never_raises():
         12345,
     ):
         assert token_scope(bad) is None, bad
+
+
+def test_user_ids_names_only_the_id_claims_present():
+    # Issue #101: COBI finds the rider by "bosch-id". Only the names go into the
+    # log line, never the values.
+    token = _jwt({"bosch-id": "secret-1", "ebike-rider-id": "secret-2", "sub": "x", "scope": "openid"})
+    assert token_user_ids(token) == ["bosch-id", "ebike-rider-id"]
+
+
+def test_user_ids_are_empty_without_any_id_claim():
+    assert token_user_ids(_jwt({"sub": "x", "scope": "openid"})) == []
+
+
+def test_user_ids_never_raise():
+    for bad in (None, "", "no-dots", f"a.{_b64(b'not json')}.c", f"a.{_b64('a string')}.c", 12345):
+        assert token_user_ids(bad) is None, bad
 
 
 if __name__ == "__main__":

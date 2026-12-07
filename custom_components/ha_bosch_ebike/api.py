@@ -36,7 +36,7 @@ from .const import (
 )
 
 from .oauth_error import rejection_reason
-from .token_info import token_scope
+from .token_info import token_scope, token_user_ids
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -207,6 +207,11 @@ class BoschEBikeAPI:
     def access_token_scope(self) -> str | None:
         """Scope claim of the current access token, for log lines only."""
         return token_scope(self._access_token)
+
+    @property
+    def access_token_user_ids(self) -> list[str] | None:
+        """Names of the user id claims of the current access token, for log lines only."""
+        return token_user_ids(self._access_token)
 
     def set_tokens(self, access_token: str, refresh_token: str | None) -> None:
         """Set tokens from stored config entry."""

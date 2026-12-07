@@ -505,6 +505,24 @@ def test_the_status_of_each_endpoint_is_recorded():
     assert coord._cobi_fetch_status["hubs"]["result"] == "TimeoutError"
 
 
+def test_the_hub_warning_names_the_user_ids_of_the_token():
+    # Issue #101: Bosch answers COBI with a bare 400. Whether the token carries
+    # "bosch-id" (the COBI rider key) is the next thing to know; names only.
+    api, coord = _setup()
+    api.access_token_user_ids = []
+    api.hubs_error = FakeResponseError(400, BAD_REQUEST)
+    _poll(coord)
+    assert "[access token scope: openid offline_access; user ids: none]" in _LOG.at(logging.WARNING)[0]
+
+
+def test_the_hub_warning_lists_bosch_id_when_present():
+    api, coord = _setup()
+    api.access_token_user_ids = ["bosch-id"]
+    api.hubs_error = FakeResponseError(400, BAD_REQUEST)
+    _poll(coord)
+    assert "; user ids: bosch-id]" in _LOG.at(logging.WARNING)[0]
+
+
 if __name__ == "__main__":
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
     failed = 0

@@ -47,3 +47,27 @@ def token_scope(token: str | None) -> str | None:
         return None
     scope = claims.get("scope") if isinstance(claims, dict) else None
     return scope if isinstance(scope, str) and scope else None
+
+
+# The claims Bosch identifies a rider by (Data Act docs, "Identifying the
+# user"): bosch-id for SingleKey ID (Smart System, COBI), ebike-rider-id for
+# onboarded Smart System riders, ebike-connect-id for eBike System 2.
+USER_ID_CLAIMS = ("bosch-id", "ebike-rider-id", "ebike-connect-id")
+
+
+def token_user_ids(token: str | None) -> list[str] | None:
+    """Names of the user id claims a JWT access token carries, or None.
+
+    Issue #101: COBI answers with a bare 400, and the COBI API finds the rider
+    by "bosch-id". Only the names go into the log line, never the values.
+    None if the token cannot be read; like token_scope, it never raises.
+    """
+    try:
+        payload = str(token).split(".")[1]
+        payload += "=" * (-len(payload) % 4)
+        claims = json.loads(base64.urlsafe_b64decode(payload))
+    except Exception:  # noqa: BLE001
+        return None
+    if not isinstance(claims, dict):
+        return None
+    return [name for name in USER_ID_CLAIMS if claims.get(name)]
