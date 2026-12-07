@@ -13,6 +13,7 @@ from typing import Any, Callable
 
 import aiohttp
 
+from . import cobi
 from .const import (
     API_BASE_URL,
     AUTH_URL,
@@ -83,6 +84,8 @@ class BoschEBikeAPI:
         # cheap and also gives a wrong first guess a chance to self-correct
         # if a later release reorders the candidate list.
         self._discovered_paths: dict[str, str] = {}
+        # COBI probe state per endpoint (issue #101, see cobi.fetch_with_probe).
+        self.cobi_probe: dict[str, dict[str, Any]] = {}
         self._unresolved_since: dict[str, float] = {}
         # Which Digital Service Book API version answered last ("v2" or "v1",
         # None before the first request) and when v2 last failed, so that a v1
@@ -529,30 +532,26 @@ class BoschEBikeAPI:
 
     # -- COBI (SmartphoneHub with the COBI.Bike app) --
 
-    @staticmethod
-    def _cobi_list(data: Any, key: str) -> list[dict[str, Any]]:
-        """The list under `key` of a COBI response (or a bare list), else [].
-
-        The spec wraps both lists in an object ({"hubs": [...]},
-        {"activities": [...]}); a bare list is accepted too, anything else
-        counts as empty rather than as an error.
-        """
-        items = data.get(key) if isinstance(data, dict) else data
-        if not isinstance(items, list):
-            return []
-        return [item for item in items if isinstance(item, dict)]
-
     async def get_hubs_cobi(self) -> list[dict[str, Any]]:
-        """All COBI hubs of the account (one request, no pagination)."""
-        return self._cobi_list(await self._get(COBI_HUBS_ENDPOINT), "hubs")
+        """All COBI hubs of the account.
+
+        One plain request as Bosch describes it; after a 400 the query
+        variants of cobi.PROBE_QUERIES are tried (issue #101).
+        """
+        return await cobi.fetch_with_probe(
+            self._get, COBI_HUBS_ENDPOINT, "hubs", self.cobi_probe.setdefault("hubs", {})
+        )
 
     async def get_activities_cobi(self) -> list[dict[str, Any]]:
-        """All COBI rides of the account (one request, no pagination).
+        """All COBI rides of the account (probed like get_hubs_cobi).
 
         Around 250 bytes per ride, so even 2000 rides stay near 0.5 MB.
         """
-        return self._cobi_list(
-            await self._get(COBI_ACTIVITIES_ENDPOINT), "activities"
+        return await cobi.fetch_with_probe(
+            self._get,
+            COBI_ACTIVITIES_ENDPOINT,
+            "activities",
+            self.cobi_probe.setdefault("activities", {}),
         )
 
     async def get_all_activity_details(

@@ -403,3 +403,109 @@ def fetch_status_summary(statuses: Any, now: datetime) -> dict[str, Any]:
             "minutes_ago": minutes,
         }
     return summary
+
+
+# -- Probe (issue #101) --
+#
+# Bosch answers both COBI lists with a bare 400 "Error" although the request
+# matches Bosch's own description, which names no parameters. Every other
+# Bosch list the integration reads takes limit/offset, so the gateway may want
+# them here too. After a 400 the next variant is tried; the first that works
+# is kept for later polls, and every attempt goes into the diagnostics.
+PROBE_QUERIES = (
+    "",
+    "?limit=100&offset=0",
+    "?limit=100",
+    "?limit=100&offset=0&sort=-startTime",
+    "?page=0&size=100",
+)
+PAGE_SIZE = 100
+# Pages read at most with a limit/offset variant (100 rides each).
+MAX_PAGES = 50
+
+
+def _paged(query: str) -> bool:
+    return "offset=0" in query
+
+
+async def _fetch_pages(get: Any, path: str, key: str, query: str) -> list[dict[str, Any]]:
+    """All items behind one variant; follows offset for a limit/offset variant."""
+    data = await get(path + query)
+    items = _list_of(data, key)
+    if not _paged(query):
+        return items
+    pages = 1
+    last = items
+    while len(last) >= PAGE_SIZE and pages < MAX_PAGES:
+        offset = pages * PAGE_SIZE
+        last = _list_of(await get(path + query.replace("offset=0", f"offset={offset}")), key)
+        items.extend(last)
+        pages += 1
+    return items
+
+
+def _list_of(data: Any, key: str) -> list[dict[str, Any]]:
+    items = data.get(key) if isinstance(data, dict) else data
+    if not isinstance(items, list):
+        return []
+    return [item for item in items if isinstance(item, dict)]
+
+
+async def fetch_with_probe(get: Any, path: str, key: str, state: dict[str, Any]) -> list[dict[str, Any]]:
+    """The list under `key` at `path`, trying PROBE_QUERIES after a 400.
+
+    get is api._get. state belongs to one endpoint and keeps "query" (the
+    variant that worked last, None while none did) and "attempts" (this
+    fetch's tries: query, result, scrubbed reply). Only a 400 moves on to the
+    next variant; any other error propagates at once. If every variant is
+    refused, the error of the plain request is raised, as before the probe.
+    """
+    remembered = state.get("query")
+    order = list(PROBE_QUERIES)
+    if remembered in order:
+        order.remove(remembered)
+        order.insert(0, remembered)
+    attempts: list[dict[str, Any]] = []
+    state["attempts"] = attempts
+    plain_error: BaseException | None = None
+    first_error: BaseException | None = None
+    for query in order:
+        try:
+            items = await _fetch_pages(get, path, key, query)
+        except Exception as err:  # noqa: BLE001
+            attempts.append({"query": query, **fetch_result(err)})
+            if _http_status(err) != 400:
+                raise
+            if query == "":
+                plain_error = err
+            first_error = first_error or err
+            continue
+        attempts.append({"query": query, "result": "ok", "reply": None})
+        state["query"] = query
+        return items
+    state["query"] = None
+    raise plain_error or first_error  # type: ignore[misc]
+
+
+def probe_summary(states: Any) -> dict[str, Any]:
+    """Per endpoint: the variant that works and the last fetch's attempts.
+
+    Queries are fixed strings of PROBE_QUERIES and replies are already
+    scrubbed, so nothing here carries a time, a position or a serial number.
+    """
+    states = states if isinstance(states, dict) else {}
+    summary: dict[str, Any] = {}
+    for endpoint in ENDPOINTS:
+        state = states.get(endpoint)
+        if not isinstance(state, dict):
+            summary[endpoint] = None
+            continue
+        summary[endpoint] = {
+            "working_query": state.get("query"),
+            "attempts": [
+                {"query": a.get("query"), "result": a.get("result"), "reply": a.get("reply")}
+                for a in state.get("attempts") or []
+                if isinstance(a, dict)
+            ],
+        }
+    return summary

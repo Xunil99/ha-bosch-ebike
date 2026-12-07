@@ -396,6 +396,8 @@ class BoschEBikeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "fetch_status": cobi.fetch_status_summary(
                 self._cobi_fetch_status, dt_util.utcnow()
             ),
+            # Which query variant Bosch accepted, and every try (issue #101).
+            "probe": cobi.probe_summary(getattr(self.api, "cobi_probe", None)),
         }
 
     async def async_load_persisted_state(self) -> None:
