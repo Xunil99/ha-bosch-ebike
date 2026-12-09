@@ -8,20 +8,15 @@ name was when the entity was created and users rename it. That makes the keys
 below part of the interface of this integration: a rename or a removal breaks
 those cards without any error on our side. This test pins them.
 
-It also pins the two decisions that keep a key from changing anything visible:
-
-* The names stay literal. The battery sensors carry the battery's product name
-  ("PowerTube 750 Wh Lifetime"), which a translated name could not.
-* There is no entry for these keys in strings.json or translations/*.json.
-  With has_entity_name Home Assistant prefers a translated name over the literal
-  one, so adding an entry would rename the entities (and give new installs
-  different entity IDs than existing ones have).
+Since issue #106 the names of these sensors are translated too. The battery
+sensors keep the battery's product name ("PowerTube 750 Wh Lifetime") through
+the placeholder {battery}; tests/test_entity_name_translations.py pins the
+names themselves.
 
 sensor.py imports Home Assistant, so everything is read out of its syntax tree
 rather than imported - same dependency-free approach the rest of the suite uses.
 """
 import ast
-import json
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parent.parent
@@ -66,7 +61,7 @@ def _battery_descriptions() -> list[dict]:
             "translation_key": (
                 translation_key.value if isinstance(translation_key, ast.Constant) else None
             ),
-            "name": ast.unparse(kwargs["name"]),
+            "placeholders": ast.unparse(kwargs["translation_placeholders"]) if "translation_placeholders" in kwargs else None,
         })
     return found
 
@@ -103,9 +98,9 @@ def test_battery_sensors_carry_their_keys() -> None:
 
 def test_battery_names_keep_the_product_name() -> None:
     for description in _battery_descriptions():
-        assert "{bat_name}" in description["name"], (
-            f"the name of the battery sensor ending in {description['suffix']!r} "
-            "no longer contains the battery's product name; with two batteries "
+        assert description["placeholders"] == "{'battery': bat_name}", (
+            f"the battery sensor ending in {description['suffix']!r} must pass "
+            "translation_placeholders={'battery': bat_name}; with two batteries "
             "on a bike both sensors would carry the same name"
         )
 
@@ -118,28 +113,6 @@ def test_max_altitude_sensor_carries_its_key() -> None:
     )
 
 
-def test_max_altitude_name_stays_literal() -> None:
-    """The class sets its name in __init__, so look for it there."""
-    cls = next(
-        n for n in _TREE.body
-        if isinstance(n, ast.ClassDef) and n.name == "BoschMaxAltitudeSensor"
-    )
-    names = [
-        node.value.value
-        for node in ast.walk(cls)
-        if isinstance(node, ast.Assign)
-        and any(
-            isinstance(t, ast.Attribute) and t.attr == "_attr_name"
-            for t in node.targets
-        )
-        and isinstance(node.value, ast.Constant)
-    ]
-    assert names == ["Last Ride Max Altitude"], (
-        f"BoschMaxAltitudeSensor's name changed to {names} - "
-        "existing installs show it as 'Last Ride Max Altitude'"
-    )
-
-
 def test_each_pinned_key_is_used_exactly_once() -> None:
     """A second user of a key would make cards find two different sensors."""
     for key in sorted(ALL_PINNED):
@@ -147,20 +120,6 @@ def test_each_pinned_key_is_used_exactly_once() -> None:
         assert uses == 1, (
             f"translation key {key!r} appears {uses} times in sensor.py - "
             "every entity type needs its own key"
-        )
-
-
-def test_no_translated_name_exists_for_the_pinned_keys() -> None:
-    files = [_INTEGRATION / "strings.json", *sorted((_INTEGRATION / "translations").glob("*.json"))]
-    assert len(files) > 1, "no translation files found - the glob is wrong"
-    for path in files:
-        sensors = json.loads(path.read_text(encoding="utf-8")).get("entity", {}).get("sensor", {})
-        clash = ALL_PINNED & set(sensors)
-        assert not clash, (
-            f"{path.name} has entity names for {sorted(clash)}: Home Assistant "
-            "would show those instead of the literal names, which carry the "
-            "battery's product name, and new installs would get different "
-            "entity IDs than existing ones"
         )
 
 

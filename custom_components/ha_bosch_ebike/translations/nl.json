@@ -345,6 +345,57 @@
       },
       "live_last_update": {
         "name": "Live laatste update"
+      },
+      "reachable_range": {
+        "name": "Actieradius {mode}"
+      },
+      "range_band": {
+        "name": "Actieradiusbereik"
+      },
+      "battery_state_of_health": {
+        "name": "{battery} accuconditie"
+      },
+      "battery_measured_capacity": {
+        "name": "{battery} gemeten capaciteit"
+      },
+      "battery_capacity_test": {
+        "name": "{battery} capaciteitstest"
+      },
+      "battery_health_diagnosis": {
+        "name": "{battery} accuconditie (diagnosetool)"
+      },
+      "lifetime_distance": {
+        "name": "Totale afstand {mode}"
+      },
+      "lifetime_energy": {
+        "name": "Totale energie {mode}"
+      },
+      "last_service_date": {
+        "name": "Laatste onderhoudsdatum"
+      },
+      "last_service_dealer": {
+        "name": "Laatste onderhoudsdealer"
+      },
+      "last_service_odometer": {
+        "name": "Kilometerstand laatste onderhoud"
+      },
+      "components": {
+        "name": "Componenten"
+      },
+      "last_ride_max_altitude": {
+        "name": "Max. hoogte laatste rit"
+      },
+      "battery_wh_lifetime": {
+        "name": "{battery} geleverde energie totaal"
+      },
+      "battery_charge_cycles": {
+        "name": "{battery} laadcycli"
+      },
+      "battery_cycles_on_bike": {
+        "name": "{battery} laadcycli op fiets"
+      },
+      "battery_cycles_off_bike": {
+        "name": "{battery} laadcycli buiten fiets"
       }
     },
     "number": {
@@ -363,6 +414,31 @@
     "device_tracker": {
       "live_location": {
         "name": "Live locatie"
+      },
+      "last_known_location": {
+        "name": "Laatst bekende locatie"
+      }
+    },
+    "binary_sensor": {
+      "theft_reported": {
+        "name": "Diefstal gemeld"
+      },
+      "software_update_available": {
+        "name": "Software-update beschikbaar"
+      }
+    },
+    "button": {
+      "reset_service_due": {
+        "name": "Onderhoudsmoment resetten"
+      },
+      "import_all_gps_data": {
+        "name": "Alle GPS-gegevens importeren"
+      },
+      "export_track_summary_csv": {
+        "name": "Ritoverzicht exporteren (CSV)"
+      },
+      "import_latest_gps_data": {
+        "name": "Laatste GPS-gegevens importeren"
       }
     }
   },

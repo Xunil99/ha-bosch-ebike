@@ -345,6 +345,57 @@
       },
       "live_last_update": {
         "name": "Live: Letzte Aktualisierung"
+      },
+      "reachable_range": {
+        "name": "Reichweite {mode}"
+      },
+      "range_band": {
+        "name": "Reichweitenspanne"
+      },
+      "battery_state_of_health": {
+        "name": "{battery} Akkuzustand"
+      },
+      "battery_measured_capacity": {
+        "name": "{battery} gemessene Kapazität"
+      },
+      "battery_capacity_test": {
+        "name": "{battery} Kapazitätstest"
+      },
+      "battery_health_diagnosis": {
+        "name": "{battery} Akkuzustand (Diagnose-Tool)"
+      },
+      "lifetime_distance": {
+        "name": "Gesamtstrecke {mode}"
+      },
+      "lifetime_energy": {
+        "name": "Gesamtenergie {mode}"
+      },
+      "last_service_date": {
+        "name": "Letzter Service (Datum)"
+      },
+      "last_service_dealer": {
+        "name": "Letzter Service (Händler)"
+      },
+      "last_service_odometer": {
+        "name": "Letzter Service (km)"
+      },
+      "components": {
+        "name": "Komponenten"
+      },
+      "last_ride_max_altitude": {
+        "name": "Letzte Fahrt: max. Höhe"
+      },
+      "battery_wh_lifetime": {
+        "name": "{battery} gelieferte Energie gesamt"
+      },
+      "battery_charge_cycles": {
+        "name": "{battery} Ladezyklen"
+      },
+      "battery_cycles_on_bike": {
+        "name": "{battery} Ladezyklen am Bike"
+      },
+      "battery_cycles_off_bike": {
+        "name": "{battery} Ladezyklen extern"
       }
     },
     "number": {
@@ -363,6 +414,31 @@
     "device_tracker": {
       "live_location": {
         "name": "Live-Standort"
+      },
+      "last_known_location": {
+        "name": "Letzter bekannter Standort"
+      }
+    },
+    "binary_sensor": {
+      "theft_reported": {
+        "name": "Diebstahl gemeldet"
+      },
+      "software_update_available": {
+        "name": "Software-Update verfügbar"
+      }
+    },
+    "button": {
+      "reset_service_due": {
+        "name": "Service-Fälligkeit zurücksetzen"
+      },
+      "import_all_gps_data": {
+        "name": "Alle GPS-Daten importieren"
+      },
+      "export_track_summary_csv": {
+        "name": "Fahrtenübersicht exportieren (CSV)"
+      },
+      "import_latest_gps_data": {
+        "name": "Neueste GPS-Daten importieren"
       }
     }
   },

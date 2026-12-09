@@ -6,8 +6,8 @@ theft has been reported (with a location) for the bike.
 
 Like the per-bike binary sensors in ``binary_sensor.py`` this consumes the
 pure parser ``profile_extra.theft_status`` so the parsing logic stays
-unit-testable without a Home Assistant runtime, uses a literal name with
-``has_entity_name=True`` and attaches to the bike's device.
+unit-testable without a Home Assistant runtime, takes its name from the
+translation files (``has_entity_name=True``) and attaches to the bike's device.
 """
 
 from __future__ import annotations
@@ -117,7 +117,7 @@ class BoschLastKnownLocationTracker(
     """
 
     _attr_has_entity_name = True
-    _attr_name = "Last Known Location"
+    _attr_translation_key = "last_known_location"
     _attr_icon = "mdi:map-marker-alert"
 
     def __init__(

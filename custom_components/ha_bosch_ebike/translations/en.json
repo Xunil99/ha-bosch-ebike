@@ -345,6 +345,57 @@
       },
       "live_last_update": {
         "name": "Live last update"
+      },
+      "reachable_range": {
+        "name": "Reachable Range {mode}"
+      },
+      "range_band": {
+        "name": "Range Band"
+      },
+      "battery_state_of_health": {
+        "name": "{battery} State of Health"
+      },
+      "battery_measured_capacity": {
+        "name": "{battery} Measured Capacity"
+      },
+      "battery_capacity_test": {
+        "name": "{battery} Capacity Test"
+      },
+      "battery_health_diagnosis": {
+        "name": "{battery} Battery Health (Diagnosis Tool)"
+      },
+      "lifetime_distance": {
+        "name": "Lifetime Distance {mode}"
+      },
+      "lifetime_energy": {
+        "name": "Lifetime Energy {mode}"
+      },
+      "last_service_date": {
+        "name": "Last Service Date"
+      },
+      "last_service_dealer": {
+        "name": "Last Service Dealer"
+      },
+      "last_service_odometer": {
+        "name": "Last Service Odometer"
+      },
+      "components": {
+        "name": "Components"
+      },
+      "last_ride_max_altitude": {
+        "name": "Last Ride Max Altitude"
+      },
+      "battery_wh_lifetime": {
+        "name": "{battery} Wh Lifetime"
+      },
+      "battery_charge_cycles": {
+        "name": "{battery} Charge Cycles"
+      },
+      "battery_cycles_on_bike": {
+        "name": "{battery} Cycles On Bike"
+      },
+      "battery_cycles_off_bike": {
+        "name": "{battery} Cycles Off Bike"
       }
     },
     "number": {
@@ -363,6 +414,31 @@
     "device_tracker": {
       "live_location": {
         "name": "Live location"
+      },
+      "last_known_location": {
+        "name": "Last Known Location"
+      }
+    },
+    "binary_sensor": {
+      "theft_reported": {
+        "name": "Theft Reported"
+      },
+      "software_update_available": {
+        "name": "Software Update Available"
+      }
+    },
+    "button": {
+      "reset_service_due": {
+        "name": "Reset Service Due"
+      },
+      "import_all_gps_data": {
+        "name": "Import All GPS Data"
+      },
+      "export_track_summary_csv": {
+        "name": "Export track summary CSV"
+      },
+      "import_latest_gps_data": {
+        "name": "Import Latest GPS Data"
       }
     }
   },

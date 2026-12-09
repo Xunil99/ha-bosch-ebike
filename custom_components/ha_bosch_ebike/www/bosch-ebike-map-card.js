@@ -6611,7 +6611,7 @@ function boschModeLabel(eid, attrs) {
 }
 
 // Auto-detect the per-mode reachable-range sensors of one bike. They are the
-// entities with `reachable_range` in the id (state = km); the mode label comes
+// entities with `reachable_range` in the id or as translation key (state = km); the mode label comes
 // from boschModeLabel (attribute or name). Detection does NOT require the
 // `assist_mode` attribute, so it works across integration versions. When an
 // anchor entity (battery/odometer) is set, results are PREFERRED on that bike's
@@ -6647,7 +6647,13 @@ function boschReachableRanges(hass, anchorEntityId, bikeId, modeOrder) {
 
   const all = [];
   for (const [eid, st] of Object.entries(hass.states)) {
-    if (!/reachable_range/.test(eid)) continue;
+    // By the id, or (issue #106) by the translation key: in a German or Dutch
+    // Home Assistant a new install names the entity after the translated name
+    // ("Reichweite Eco"), so its id holds no "reachable_range".
+    const regEntry = reg ? reg[eid] : null;
+    const byKey = !!(regEntry && regEntry.platform === "ha_bosch_ebike"
+      && regEntry.translation_key === "reachable_range");
+    if (!byKey && !/reachable_range/.test(eid)) continue;
     const a = (st && st.attributes) || {};
     const mode = boschModeLabel(eid, a);
     if (!mode) continue;

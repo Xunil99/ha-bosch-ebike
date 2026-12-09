@@ -5,9 +5,8 @@ and digital service book). Both consume coordinator data through the pure
 parsers in ``profile_extra`` so the parsing logic stays unit-testable without
 a Home Assistant runtime.
 
-Like the dynamic per-bike sensors in ``sensor.py`` (reachable range, battery
-state-of-health) these use literal names with ``has_entity_name=True`` and no
-translation_key.
+Their names come from ``entity.binary_sensor.<key>.name`` in the translation
+files (issue #106: a literal name hid the translation).
 """
 
 from __future__ import annotations
@@ -89,7 +88,7 @@ class BoschTheftReportedBinarySensor(_BoschBikeBinarySensor):
     """
 
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
-    _attr_name = "Theft Reported"
+    _attr_translation_key = "theft_reported"
     _attr_icon = "mdi:shield-alert"
 
     def __init__(
@@ -136,7 +135,7 @@ class BoschSoftwareUpdateBinarySensor(_BoschBikeBinarySensor):
     """
 
     _attr_device_class = BinarySensorDeviceClass.UPDATE
-    _attr_name = "Software Update Available"
+    _attr_translation_key = "software_update_available"
     _attr_icon = "mdi:package-up"
 
     def __init__(

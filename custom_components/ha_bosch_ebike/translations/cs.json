@@ -345,6 +345,57 @@
       },
       "live_last_update": {
         "name": "Live poslední aktualizace"
+      },
+      "reachable_range": {
+        "name": "Dojezd {mode}"
+      },
+      "range_band": {
+        "name": "Rozsah dojezdu"
+      },
+      "battery_state_of_health": {
+        "name": "{battery} stav baterie"
+      },
+      "battery_measured_capacity": {
+        "name": "{battery} naměřená kapacita"
+      },
+      "battery_capacity_test": {
+        "name": "{battery} test kapacity"
+      },
+      "battery_health_diagnosis": {
+        "name": "{battery} stav baterie (diagnostický nástroj)"
+      },
+      "lifetime_distance": {
+        "name": "Celková vzdálenost {mode}"
+      },
+      "lifetime_energy": {
+        "name": "Celková energie {mode}"
+      },
+      "last_service_date": {
+        "name": "Poslední servis (datum)"
+      },
+      "last_service_dealer": {
+        "name": "Poslední servis (prodejce)"
+      },
+      "last_service_odometer": {
+        "name": "Poslední servis (km)"
+      },
+      "components": {
+        "name": "Komponenty"
+      },
+      "last_ride_max_altitude": {
+        "name": "Poslední jízda: max. nadmořská výška"
+      },
+      "battery_wh_lifetime": {
+        "name": "{battery} dodaná energie celkem"
+      },
+      "battery_charge_cycles": {
+        "name": "{battery} nabíjecí cykly"
+      },
+      "battery_cycles_on_bike": {
+        "name": "{battery} nabíjecí cykly na kole"
+      },
+      "battery_cycles_off_bike": {
+        "name": "{battery} nabíjecí cykly mimo kolo"
       }
     },
     "number": {
@@ -363,6 +414,31 @@
     "device_tracker": {
       "live_location": {
         "name": "Live poloha"
+      },
+      "last_known_location": {
+        "name": "Poslední známá poloha"
+      }
+    },
+    "binary_sensor": {
+      "theft_reported": {
+        "name": "Nahlášená krádež"
+      },
+      "software_update_available": {
+        "name": "Dostupná aktualizace softwaru"
+      }
+    },
+    "button": {
+      "reset_service_due": {
+        "name": "Resetovat termín servisu"
+      },
+      "import_all_gps_data": {
+        "name": "Importovat všechna GPS data"
+      },
+      "export_track_summary_csv": {
+        "name": "Exportovat přehled jízd (CSV)"
+      },
+      "import_latest_gps_data": {
+        "name": "Importovat nejnovější GPS data"
       }
     }
   },

@@ -87,7 +87,6 @@ class BatteryCapacityNumber(NumberEntity):
     """
 
     _attr_has_entity_name = True
-    _attr_name = "Battery Capacity"
     _attr_translation_key = "battery_capacity"
     _attr_icon = "mdi:battery-charging"
     _attr_native_unit_of_measurement = "Wh"
@@ -126,7 +125,6 @@ class BoschServiceDueKmEntity(CoordinatorEntity[BoschEBikeCoordinator], NumberEn
     """User-editable next-service odometer (in km) for a single bike."""
 
     _attr_has_entity_name = True
-    _attr_name = "Service Due Odometer"
     _attr_translation_key = "service_due_odometer"
     _attr_icon = "mdi:road-variant"
     _attr_native_unit_of_measurement = "km"

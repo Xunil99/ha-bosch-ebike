@@ -955,7 +955,7 @@ async def async_setup_entry(
                     BoschBatterySohSensor(
                         coordinator, bike_id, drive_name, bat_name, bat_prefix, bat_serial,
                         field="soh_pct",
-                        name_suffix="State of Health",
+                        translation_key="battery_state_of_health",
                         key_suffix="soh",
                         native_unit_of_measurement=PERCENTAGE,
                         state_class=SensorStateClass.MEASUREMENT,
@@ -967,7 +967,7 @@ async def async_setup_entry(
                     BoschBatterySohSensor(
                         coordinator, bike_id, drive_name, bat_name, bat_prefix, bat_serial,
                         field="measured_wh",
-                        name_suffix="Measured Capacity",
+                        translation_key="battery_measured_capacity",
                         key_suffix="measured_capacity",
                         native_unit_of_measurement=UnitOfEnergy.WATT_HOUR,
                         state_class=SensorStateClass.MEASUREMENT,
@@ -1182,15 +1182,14 @@ def _create_battery_sensors(
     name and the battery number in the unique ID, so a reader that wants the
     total over a bike has to collect every entity of the device with that key.
 
-    There is deliberately no entry for these keys in strings.json: with
-    has_entity_name Home Assistant would show the translated name instead of
-    the literal one below, and that would drop the battery's product name.
+    The names come from the translation files (issue #106) and keep the
+    battery's product name through the placeholder {battery}.
     """
     descs = [
         BoschBikeSensorDescription(
             key=f"{prefix}_wh_lifetime",
             translation_key="battery_wh_lifetime",
-            name=f"{bat_name} Wh Lifetime",
+            translation_placeholders={"battery": bat_name},
             native_unit_of_measurement=UnitOfEnergy.WATT_HOUR,
             device_class=SensorDeviceClass.ENERGY,
             state_class=SensorStateClass.TOTAL_INCREASING,
@@ -1200,7 +1199,7 @@ def _create_battery_sensors(
         BoschBikeSensorDescription(
             key=f"{prefix}_charge_cycles_total",
             translation_key="battery_charge_cycles",
-            name=f"{bat_name} Charge Cycles",
+            translation_placeholders={"battery": bat_name},
             icon="mdi:battery-sync",
             state_class=SensorStateClass.TOTAL_INCREASING,
             value_fn=lambda d, b=battery: _safe_get(b, "chargeCycles", "total"),
@@ -1208,7 +1207,7 @@ def _create_battery_sensors(
         BoschBikeSensorDescription(
             key=f"{prefix}_charge_cycles_on_bike",
             translation_key="battery_cycles_on_bike",
-            name=f"{bat_name} Cycles On Bike",
+            translation_placeholders={"battery": bat_name},
             icon="mdi:battery-sync",
             state_class=SensorStateClass.TOTAL_INCREASING,
             value_fn=lambda d, b=battery: _safe_get(b, "chargeCycles", "onBike"),
@@ -1216,7 +1215,7 @@ def _create_battery_sensors(
         BoschBikeSensorDescription(
             key=f"{prefix}_charge_cycles_off_bike",
             translation_key="battery_cycles_off_bike",
-            name=f"{bat_name} Cycles Off Bike",
+            translation_placeholders={"battery": bat_name},
             icon="mdi:battery-sync",
             state_class=SensorStateClass.TOTAL_INCREASING,
             value_fn=lambda d, b=battery: _safe_get(b, "chargeCycles", "offBike"),
@@ -1507,7 +1506,8 @@ class BoschReachableRangeSensor(CoordinatorEntity[BoschEBikeCoordinator], Sensor
         self._bike_id = bike_id
         self._index = index
         self._mode_name = mode_name
-        self._attr_name = f"Reachable Range {mode_name}"
+        self._attr_translation_key = "reachable_range"
+        self._attr_translation_placeholders = {"mode": mode_name}
         self._attr_unique_id = f"{bike_id}_reachable_range_{index}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, bike_id)},
@@ -1541,14 +1541,14 @@ class BoschReachableRangeBandSensor(CoordinatorEntity[BoschEBikeCoordinator], Se
     (min_km, max_km) and in the per-mode sensors it summarises. Like those it
     follows the bike's last sync (see profile_extra.reachable_range_band).
 
-    A literal name without "reachable_range" in it, on purpose: the dashboard
-    card picks the per-mode pills out of the states by that part of the
-    entity_id, and this one is not a mode.
+    Its key and its name ("Range Band") hold no "reachable_range", on purpose:
+    the dashboard card picks the per-mode pills by that part of the entity_id
+    or by the translation key reachable_range, and this one is not a mode.
     """
 
     _attr_has_entity_name = True
     _attr_icon = "mdi:map-marker-distance"
-    _attr_name = "Range Band"
+    _attr_translation_key = "range_band"
 
     def __init__(
         self,
@@ -1598,8 +1598,7 @@ class BoschBatterySohSensor(CoordinatorEntity[BoschEBikeCoordinator], SensorEnti
     exists if a dealer performed a battery capacity test, so in the common case
     battery_soh returns None and the entity reports unavailable / None.
 
-    Uses a literal name (like the other per-battery sensors), so no
-    translation_key is required.
+    The name is translated and keeps the product name through {battery}.
     """
 
     _attr_has_entity_name = True
@@ -1614,7 +1613,7 @@ class BoschBatterySohSensor(CoordinatorEntity[BoschEBikeCoordinator], SensorEnti
         serial: str | None,
         *,
         field: str,
-        name_suffix: str,
+        translation_key: str,
         key_suffix: str,
         native_unit_of_measurement: str | None = None,
         device_class: SensorDeviceClass | None = None,
@@ -1626,7 +1625,8 @@ class BoschBatterySohSensor(CoordinatorEntity[BoschEBikeCoordinator], SensorEnti
         self._bike_id = bike_id
         self._serial = serial
         self._field = field
-        self._attr_name = f"{bat_name} {name_suffix}"
+        self._attr_translation_key = translation_key
+        self._attr_translation_placeholders = {"battery": bat_name}
         self._attr_unique_id = f"{bike_id}_{prefix}_{key_suffix}"
         self._attr_native_unit_of_measurement = native_unit_of_measurement
         self._attr_device_class = device_class
@@ -1707,7 +1707,8 @@ class BoschCapacityTestSensor(CoordinatorEntity[BoschEBikeCoordinator], SensorEn
     ) -> None:
         super().__init__(coordinator)
         self._serial = serial
-        self._attr_name = f"{bat_name} Capacity Test"
+        self._attr_translation_key = "battery_capacity_test"
+        self._attr_translation_placeholders = {"battery": bat_name}
         self._attr_unique_id = f"{bike_id}_{prefix}_capacity_test"
         self._attr_native_unit_of_measurement = UnitOfEnergy.WATT_HOUR
         self._attr_state_class = SensorStateClass.MEASUREMENT
@@ -1767,7 +1768,8 @@ class BoschBatteryFieldDataSensor(CoordinatorEntity[BoschEBikeCoordinator], Sens
     ) -> None:
         super().__init__(coordinator)
         self._serial = serial
-        self._attr_name = f"{bat_name} Battery Health (Diagnosis Tool)"
+        self._attr_translation_key = "battery_health_diagnosis"
+        self._attr_translation_placeholders = {"battery": bat_name}
         self._attr_unique_id = f"{bike_id}_{prefix}_diagnosis_battery"
         self._attr_native_unit_of_measurement = PERCENTAGE
         self._attr_state_class = SensorStateClass.MEASUREMENT
@@ -1876,8 +1878,7 @@ class BoschLifetimeStatSensor(CoordinatorEntity[BoschEBikeCoordinator], SensorEn
     Created one per mode (by API position) at setup time from the newest
     customer report. Resolves its value live from
     coordinator.data["service_records"] via profile_extra.assist_mode_stats,
-    index-guarded. Uses a literal name (like the reachable-range / SoH
-    sensors), so no translation_key is required.
+    index-guarded. The name is translated and keeps the mode through {mode}.
     """
 
     _attr_has_entity_name = True
@@ -1898,16 +1899,17 @@ class BoschLifetimeStatSensor(CoordinatorEntity[BoschEBikeCoordinator], SensorEn
         self._index = index
         self._mode_name = mode_name
         self._kind = kind  # "distance" or "energy"
+        self._attr_translation_placeholders = {"mode": mode_name}
         if kind == "distance":
             self._field = "distance_km"
-            self._attr_name = f"Lifetime Distance {mode_name}"
+            self._attr_translation_key = "lifetime_distance"
             self._attr_unique_id = f"{bike_id}_lifetime_distance_{index}"
             self._attr_device_class = SensorDeviceClass.DISTANCE
             self._attr_native_unit_of_measurement = UnitOfLength.KILOMETERS
             self._attr_icon = "mdi:map-marker-distance"
         else:
             self._field = "energy_wh"
-            self._attr_name = f"Lifetime Energy {mode_name}"
+            self._attr_translation_key = "lifetime_energy"
             self._attr_unique_id = f"{bike_id}_lifetime_energy_{index}"
             self._attr_device_class = SensorDeviceClass.ENERGY
             self._attr_native_unit_of_measurement = UnitOfEnergy.WATT_HOUR
@@ -1939,8 +1941,7 @@ class BoschLastServiceSensor(CoordinatorEntity[BoschEBikeCoordinator], SensorEnt
 
     Always created per bike; resolves live from
     coordinator.data["service_records"] via profile_extra.last_service. Shows
-    unknown / None when no service record exists. Uses a literal name (like the
-    other service-book sensors), so no translation_key is required.
+    unknown / None when no service record exists. The name is translated.
     """
 
     _attr_has_entity_name = True
@@ -1957,17 +1958,17 @@ class BoschLastServiceSensor(CoordinatorEntity[BoschEBikeCoordinator], SensorEnt
         self._bike_id = bike_id
         self._kind = kind  # "date" | "dealer" | "odometer"
         if kind == "date":
-            self._attr_name = "Last Service Date"
+            self._attr_translation_key = "last_service_date"
             self._attr_unique_id = f"{bike_id}_last_service_date"
             self._attr_device_class = SensorDeviceClass.TIMESTAMP
             self._attr_icon = "mdi:wrench-clock"
         elif kind == "dealer":
-            self._attr_name = "Last Service Dealer"
+            self._attr_translation_key = "last_service_dealer"
             self._attr_unique_id = f"{bike_id}_last_service_dealer"
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
             self._attr_icon = "mdi:store"
         else:
-            self._attr_name = "Last Service Odometer"
+            self._attr_translation_key = "last_service_odometer"
             self._attr_unique_id = f"{bike_id}_last_service_odometer"
             self._attr_device_class = SensorDeviceClass.DISTANCE
             self._attr_native_unit_of_measurement = UnitOfLength.KILOMETERS
@@ -2002,8 +2003,7 @@ class BoschComponentInventorySensor(CoordinatorEntity[BoschEBikeCoordinator], Se
     State: the head-unit product name (kept short). Attributes: the full
     inventory dict (head_unit, remote_control, connect_module, has_abs).
     Reads the live bike from coordinator.data["bikes"] via
-    profile_extra.component_inventory. Uses a literal name, so no
-    translation_key is required.
+    profile_extra.component_inventory. The name is translated.
     """
 
     _attr_has_entity_name = True
@@ -2018,7 +2018,7 @@ class BoschComponentInventorySensor(CoordinatorEntity[BoschEBikeCoordinator], Se
     ) -> None:
         super().__init__(coordinator)
         self._bike_id = bike_id
-        self._attr_name = "Components"
+        self._attr_translation_key = "components"
         self._attr_unique_id = f"{bike_id}_components"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, bike_id)},
@@ -2110,7 +2110,6 @@ class BoschMaxAltitudeSensor(CoordinatorEntity[BoschEBikeCoordinator], SensorEnt
     ) -> None:
         super().__init__(coordinator)
         self._bike_id = bike_id
-        self._attr_name = "Last Ride Max Altitude"
         self._attr_unique_id = f"{bike_id}_last_ride_max_altitude"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, bike_id)},

@@ -189,11 +189,9 @@ class BoschServiceDueResetButton(ButtonEntity):
     to whatever Bosch reports, or show nothing if Bosch reports nothing.
     """
 
-    # Deliberately NOT EntityCategory.CONFIG and deliberately a literal
-    # _attr_name with no translation_key, matching the three sibling buttons
-    # in this file: a config-category entity is filtered off the default
-    # dashboard, which is the one place the user hits this problem, and
-    # _attr_name takes precedence over a translation key anyway.
+    # Deliberately NOT EntityCategory.CONFIG: a config-category entity is
+    # filtered off the default dashboard, which is the one place the user hits
+    # this problem. The name comes from the translation files (issue #106).
     _attr_has_entity_name = True
     _attr_icon = "mdi:calendar-remove"
 
@@ -206,7 +204,7 @@ class BoschServiceDueResetButton(ButtonEntity):
         self._coordinator = coordinator
         self._bike_id = bike_id
         self._attr_unique_id = f"{bike_id}_service_due_reset"
-        self._attr_name = "Reset Service Due"
+        self._attr_translation_key = "reset_service_due"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, bike_id)},
             name=drive_name,
@@ -238,7 +236,7 @@ class BoschGPSImportButton(ButtonEntity):
         self._coordinator = coordinator
         self._bike_id = bike_id
         self._attr_unique_id = f"{bike_id}_import_all_gps"
-        self._attr_name = "Import All GPS Data"
+        self._attr_translation_key = "import_all_gps_data"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, bike_id)},
             name=drive_name,
@@ -350,7 +348,7 @@ class BoschGPSExportButton(ButtonEntity):
         self._coordinator = coordinator
         self._bike_id = bike_id
         self._attr_unique_id = f"{bike_id}_export_all_gps"
-        self._attr_name = "Export track summary CSV"
+        self._attr_translation_key = "export_track_summary_csv"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, bike_id)},
             name=drive_name,
@@ -468,7 +466,7 @@ class BoschGPSImportSingleButton(ButtonEntity):
         self._coordinator = coordinator
         self._bike_id = bike_id
         self._attr_unique_id = f"{bike_id}_import_latest_gps"
-        self._attr_name = "Import Latest GPS Data"
+        self._attr_translation_key = "import_latest_gps_data"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, bike_id)},
             name=drive_name,

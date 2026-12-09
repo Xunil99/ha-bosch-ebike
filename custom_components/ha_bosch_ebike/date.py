@@ -44,7 +44,6 @@ class BoschServiceDueDateEntity(CoordinatorEntity[BoschEBikeCoordinator], DateEn
     """User-editable next-service date for a single bike."""
 
     _attr_has_entity_name = True
-    _attr_name = "Service Due Date"
     _attr_translation_key = "service_due_date"
     _attr_icon = "mdi:calendar-wrench"
 
