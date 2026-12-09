@@ -1318,6 +1318,16 @@ class BoschEBikeSensor(CoordinatorEntity[BoschEBikeCoordinator], SensorEntity):
                 # not applied to the bike dict itself, see
                 # coordinator._floored_odometer_km() for why.
                 if self.entity_description.key == "odometer" and isinstance(value, (int, float)):
+                    # issue #107: the cloud profile can lag behind for weeks while
+                    # rides keep arriving. Show the best-known value, the same one
+                    # the service-due sensors use (end of the latest attributed
+                    # ride), bounded like the live boost so a single bad ride value
+                    # cannot raise the persisted floor for good.
+                    best_m = self.coordinator._bike_current_odometer(bike)
+                    if isinstance(best_m, (int, float)):
+                        best_km = round(best_m / 1000, 1)
+                        if value < best_km <= value + self.coordinator.LIVE_ODOMETER_BOOST_MAX_EXCESS_KM:
+                            value = best_km
                     value = self.coordinator._floored_odometer_km(self._bike_id, value)
                 return value
         return None
