@@ -396,3 +396,43 @@ if __name__ == "__main__":
             _test()
             print(f"ok  {_name}")
     print("all activity attribution tests passed")
+
+
+# --- what bosch_ebike/list_activities reports (ebike-cards issue: BES2, one bike, no odometer) ----
+
+listed_bike_id = getattr(_mod, "listed_bike_id", None)
+
+
+def test_a_single_bike_without_an_odometer_still_gets_its_rides_listed():
+    """A BES2 bike often reports no driveUnit.odometer, so the attribution stays empty (which the sensors read
+    as "every ride is the bike's"). The cards filter by bikeId, so the listing has to say it."""
+    bikes = [_bike("bes2")]
+    rides = [_ride("r1", None, 4000, 1)]
+    attribution = attribute_activities(bikes, rides)
+    assert attribution == {}
+    assert listed_bike_id("r1", attribution, bikes) == "bes2"
+
+
+def test_an_attributed_ride_is_listed_with_its_attribution():
+    bikes = [_bike("a", 10_000), _bike("b", 50_000)]
+    assert listed_bike_id("r1", {"r1": "b"}, bikes) == "b"
+    assert listed_bike_id("r1", {"r1": "gone"}, [_bike("a")]) == "gone"
+
+
+def test_with_several_bikes_an_unattributed_ride_stays_unlisted():
+    assert listed_bike_id("r1", {}, [_bike("a"), _bike("b")]) is None
+
+
+def test_without_a_bike_or_a_ride_id_nothing_is_listed():
+    assert listed_bike_id("r1", {}, []) is None
+    assert listed_bike_id("r1", {}, [{"driveUnit": {}}, {"id": ""}]) is None
+    assert listed_bike_id(None, {}, [_bike("a")]) is None
+
+
+def test_list_activities_uses_the_listing_rule():
+    tree = ast.parse((_INTEGRATION / "__init__.py").read_text(encoding="utf-8"))
+    handler = next(
+        n for n in tree.body
+        if isinstance(n, ast.AsyncFunctionDef) and n.name == "ws_list_activities"
+    )
+    assert ("listed_bike_id", ["aid", "activity_bike", "bikes"]) in _calls(handler), _calls(handler)

@@ -138,6 +138,29 @@ def attribute_activities(
     return {**attribution, **by_bike_id}
 
 
+def listed_bike_id(
+    activity_id: str | None,
+    attribution: dict[str, str],
+    bikes: list[dict[str, Any]],
+) -> str | None:
+    """The bike ``bosch_ebike/list_activities`` reports for a ride, or None.
+
+    The attribution wins. Where it says nothing, an account with exactly one bike
+    reports that bike: :func:`attribute_activities` deliberately stays empty for
+    a single bike without an odometer (typical for eBike System 2), which the
+    sensors read as "every ride is the bike's", but a card filtering the list by
+    ``bikeId`` needs the id spelled out. With several bikes an unattributed ride
+    stays unattributed.
+    """
+    if not activity_id:
+        return None
+    attributed = attribution.get(activity_id)
+    if attributed:
+        return attributed
+    known = _known_bike_ids(bikes)
+    return next(iter(known)) if len(known) == 1 else None
+
+
 def summarize_attribution(
     bikes: list[dict[str, Any]],
     activities: list[dict[str, Any]],

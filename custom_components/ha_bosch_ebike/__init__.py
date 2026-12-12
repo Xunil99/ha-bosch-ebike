@@ -28,6 +28,7 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.loader import async_get_integration
 
+from .activity_attribution import listed_bike_id
 from .api import BoschEBikeAPI
 from .brouter import (
     ALLOWED_PROFILES,
@@ -489,7 +490,8 @@ async def ws_list_activities(
     """Return all activity summaries across all (or one specific) accounts.
 
     Each activity carries `accountId` (= config_entry_id), `accountLabel` and
-    `bikeId` (when attribution succeeded), so the card can filter client-side.
+    `bikeId` (when attribution succeeded, or the account has exactly one bike),
+    so the card can filter client-side.
     """
     coords = _all_coordinators(hass)
     if not coords:
@@ -508,6 +510,7 @@ async def ws_list_activities(
         all_activities = coordinator.data.get("all_activities", []) if coordinator.data else []
         activity_consumption = coordinator.data.get("activity_consumption", {}) if coordinator.data else {}
         activity_bike = coordinator.data.get("activity_bike", {}) if coordinator.data else {}
+        bikes = coordinator.data.get("bikes", []) if coordinator.data else []
         account_label = _account_label(coordinator)
         for a in all_activities:
             aid = a.get("id")
@@ -528,8 +531,9 @@ async def ws_list_activities(
                 "trickHint": bool(a.get("_trick_hint")),
                 "trickCheck": a.get("_trick_check"),
             }
-            if aid and aid in activity_bike:
-                entry["bikeId"] = activity_bike[aid]
+            bike_id = listed_bike_id(aid, activity_bike, bikes)
+            if bike_id:
+                entry["bikeId"] = bike_id
             if aid and aid in activity_consumption:
                 cons = dict(activity_consumption[aid])
                 # Always recompute against THIS activity's bike's current
