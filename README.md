@@ -165,11 +165,11 @@ Ist zusätzlich ein **Live-Tachostand-Sensor** (siehe oben) für das Bike hinter
 
 <a name="de-setup"></a>
 
-### 🆕 Live-Daten aus der App EBikeData
+### 🆕 Live-Daten aus der App [EBikeData](https://apps.apple.com/de/app/ebikedata/id6760475380)
 
 Die iPhone-App [EBikeData](https://apps.apple.com/de/app/ebikedata/id6760475380) kann die Live-Werte deines Smart-System-Bikes an Home Assistant schicken, solange sie per Bluetooth mit dem Bike verbunden ist: Akkustand, Restenergie, Akkutemperatur, Tempo, Unterstützungsstufe, Fahrer- und Motorleistung, Trittfrequenz, Kilometerstand, Eigenanteil und Steigung. Optional (in der App einzuschalten) auch den Standort.
 
-Die App-Seite gibt es ab EBikeData 2.2. Bis diese Version im App Store erscheint, steht sie als TestFlight-Beta bereit: [Beta beitreten](https://testflight.apple.com/join/wn9vcGV3).
+Die App-Seite gibt es ab EBikeData 2.2. Die App ist kostenlos im [App Store](https://apps.apple.com/de/app/ebikedata/id6760475380) erhältlich.
 
 So richtest du es ein:
 1. **Einstellungen → Geräte & Dienste → Bosch eBike → Konfigurieren → Live-Daten von EBikeData** öffnen.
@@ -1130,11 +1130,11 @@ If a **live odometer sensor** (see above) is also linked for that bike, its curr
 
 <a name="en-setup"></a>
 
-### 🆕 Live data from the EBikeData app
+### 🆕 Live data from the [EBikeData](https://apps.apple.com/app/ebikedata/id6760475380) app
 
 The iPhone app [EBikeData](https://apps.apple.com/app/ebikedata/id6760475380) can send the live values of your Smart System bike to Home Assistant while it is connected to the bike over Bluetooth: battery level, remaining energy, battery temperature, speed, assist mode, rider and motor power, cadence, odometer, rider share and slope. Optionally (switched on in the app) also the location.
 
-The app side comes with EBikeData 2.2. Until that version is in the App Store, it is available as a TestFlight beta: [join the beta](https://testflight.apple.com/join/wn9vcGV3).
+The app side comes with EBikeData 2.2. The app is free on the [App Store](https://apps.apple.com/app/ebikedata/id6760475380).
 
 How to set it up:
 1. Open **Settings → Devices & services → Bosch eBike → Configure → Live data from EBikeData**.
