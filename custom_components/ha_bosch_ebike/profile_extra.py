@@ -374,14 +374,18 @@ def next_service_info(service_records: dict | None) -> dict | None:
 def assist_mode_stats(service_records: dict | None) -> list[dict]:
     """Per-assist-mode distance/energy from the newest CUSTOMER_REPORT chart.
 
-    Reads statistics.chartData[]; returns name/distance_km/energy_wh in order,
-    skipping entries without a displayName. [] if no report / no chartData.
+    Reads customerReport.bike.statistics.chartData[] as documented in Bosch's
+    Data Act overview (1.0.1), else the flat customerReport.statistics path
+    read so far: no real report has confirmed either. Returns
+    name/distance_km/energy_wh in order, skipping entries without a
+    displayName. [] if no report / no chartData.
     """
     rec = _newest_record(service_records, "CUSTOMER_REPORT")
     if rec is None:
         return []
-    chart = _get(rec, "attributes", "details", "customerReport",
-                 "statistics", "chartData", default=[]) or []
+    report = _get(rec, "attributes", "details", "customerReport", default={})
+    chart = (_get(report, "bike", "statistics", "chartData", default=None)
+             or _get(report, "statistics", "chartData", default=[]) or [])
     out: list[dict] = []
     for entry in chart:
         if not isinstance(entry, dict):

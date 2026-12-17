@@ -610,6 +610,36 @@ def test_assist_mode_stats_skips_missing_display_name_and_non_dict():
         {"name": "Eco", "distance_km": 60.0, "energy_wh": 500}]
 
 
+def _customer_report_with_bike_chart(created_at, chart_data, flat_chart=None):
+    report = {"bike": {"statistics": {"chartData": chart_data}}}
+    if flat_chart is not None:
+        report["statistics"] = {"chartData": flat_chart}
+    return {"id": created_at, "type": "CUSTOMER_REPORT",
+            "attributes": {"createdAt": created_at,
+                "details": {"customerReport": report}}}
+
+
+def test_assist_mode_stats_reads_the_documented_bike_path():
+    # Bosch's Data Act overview (1.0.1, 2025-09-05) nests the chart under
+    # customerReport.bike.statistics, like the components next to it.
+    recs = {"serviceRecords": [_customer_report_with_bike_chart(
+        "2026-01-01T00:00:00Z", [
+            {"distanceValue": 42000, "energyValue": 300, "displayName": "Tour"},
+        ])]}
+    assert assist_mode_stats(recs) == [
+        {"name": "Tour", "distance_km": 42.0, "energy_wh": 300}]
+
+
+def test_assist_mode_stats_prefers_the_bike_path_over_the_flat_one():
+    recs = {"serviceRecords": [_customer_report_with_bike_chart(
+        "2026-01-01T00:00:00Z",
+        [{"distanceValue": 1000, "energyValue": 10, "displayName": "Eco"}],
+        flat_chart=[{"distanceValue": 9000, "energyValue": 90,
+                     "displayName": "Turbo"}])]}
+    assert assist_mode_stats(recs) == [
+        {"name": "Eco", "distance_km": 1.0, "energy_wh": 10}]
+
+
 def test_assist_mode_stats_no_report_is_empty():
     assert assist_mode_stats(None) == []
     assert assist_mode_stats({}) == []
