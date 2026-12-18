@@ -419,4 +419,4 @@ Serial damit auch die frühe NimBLE-Init-Phase drin ist).
 
 ## License
 
-Apache-2.0 (matches Bosch's `ebike_live_data.proto` license).
+MIT, like the rest of this repository (see [LICENSE](../LICENSE)). The live data decoder is written from scratch; Bosch's `ebike_live_data.proto` is not included.
