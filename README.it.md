@@ -130,6 +130,8 @@ Come configurarlo:
 
 I valori compaiono come sensori «Live …» sul dispositivo della bici, insieme a «Live status» (attivo, collegato senza valori, scollegato), «Live last update» e, appena arriva una posizione, il tracker «Live location». Dopo 10 minuti senza messaggi o alla disconnessione i valori diventano «non disponibili». L'app invia al massimo ogni 15 secondi, e in background solo finché è già in esecuzione via Bluetooth.
 
+**Sensori di cronologia (opzionale, sperimentale):** Senza rete in viaggio, i valori in tempo reale di quel periodo vanno persi. Il secondo interruttore **Keep history sensors for values sent later** nello stesso menu crea in più sensori «History …» per ogni bici. Ricevono ogni valore in tempo reale con l'ora della misura, e l'app consegna i valori mancati appena Home Assistant è di nuovo raggiungibile (fino a 7 giorni indietro, senza posizione). Nel grafico l'uscita risulta così continua; restano aperti solo i primi secondi di un'interruzione. Questi sensori sono pensati solo per i grafici: automazioni e aiutanti reagirebbero a valori vecchi, per questo restano i sensori «Live …». Raddoppiano all'incirca ciò che i dati in tempo reale scrivono nel recorder, e la cronologia arriva indietro quanto conserva il tuo recorder (10 giorni per impostazione predefinita). Per loro non ci sono statistiche a lungo termine. La consegna successiva richiede una prossima versione di EBikeData; fino ad allora i sensori mostrano gli stessi valori dei sensori Live.
+
 L'URL è la password: chi la conosce può inviare valori, quindi non condividerla. Solo per lo Smart System, non per eBike System 2 o COBI.
 
 ### Requisiti

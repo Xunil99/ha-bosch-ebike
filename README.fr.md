@@ -130,6 +130,8 @@ Mise en place :
 
 Les valeurs apparaissent comme capteurs « Live … » sur l'appareil du vélo, avec « Live status » (actif, connecté sans valeurs, déconnecté), « Live last update » et, dès qu'une position arrive, le traceur « Live location ». Après 10 minutes sans message ou à la déconnexion, les valeurs deviennent « indisponibles ». L'app envoie au plus toutes les 15 secondes, et en arrière-plan seulement tant qu'elle tourne déjà en Bluetooth.
 
+**Capteurs d'historique (optionnel, expérimental) :** Sans réseau en route, les valeurs en direct de cette période sont perdues. Le deuxième interrupteur **Keep history sensors for values sent later** du même menu crée en plus des capteurs « History … » par vélo. Ils reçoivent chaque valeur en direct avec l'heure de sa mesure, et l'app livre les valeurs manquées dès que Home Assistant est de nouveau joignable (jusqu'à 7 jours en arrière, sans position). Le graphique montre alors la sortie en continu ; seules les premières secondes d'une coupure restent ouvertes. Ces capteurs sont faits pour les graphiques uniquement : les automatisations et les entrées réagiraient à d'anciennes valeurs, les capteurs « Live … » restent là pour cela. Ils doublent à peu près ce que les données en direct écrivent dans le recorder, et l'historique remonte aussi loin que ton recorder conserve les données (10 jours par défaut). Il n'y a pas de statistiques à long terme pour eux. La livraison après coup demande une prochaine version d'EBikeData ; d'ici là, les capteurs affichent les mêmes valeurs que les capteurs Live.
+
 L'URL est le mot de passe : quiconque la connaît peut envoyer des valeurs, ne la partage donc pas. Uniquement pour le Smart System, pas pour l'eBike System 2 ni COBI.
 
 ### Prérequis

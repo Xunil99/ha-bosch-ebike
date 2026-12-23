@@ -178,6 +178,8 @@ So richtest du es ein:
 
 Die Werte erscheinen als „Live …“-Sensoren am Gerät des Bikes, dazu „Live-Status“ (aktiv, verbunden ohne Werte, getrennt), „Live: Letzte Aktualisierung“ und, sobald ein Standort kommt, der Tracker „Live-Standort“. Nach 10 Minuten ohne Nachricht oder beim Trennen werden die Werte „nicht verfügbar“. Die App sendet höchstens alle 15 Sekunden und im Hintergrund nur, solange sie ohnehin per Bluetooth läuft.
 
+**Verlaufs-Sensoren (optional, experimentell):** Fehlt unterwegs der Empfang, gehen die Live-Werte dieser Zeit verloren. Mit dem zweiten Schalter **Verlaufs-Sensoren für nachgetragene Werte** im selben Menü legt die Integration je Bike zusätzlich „Verlauf …“-Sensoren an. Sie bekommen jeden Live-Wert mit der Zeit seiner Messung, und die App liefert die verpassten Werte nach, sobald Home Assistant wieder erreichbar ist (bis zu 7 Tage zurück, ohne Standort). Im Diagramm steht die Fahrt dann durchgehend, nur am Anfang eines Funklochs bleiben wenige Sekunden offen. Die Sensoren sind nur für Diagramme gedacht: Automationen und Helfer würden auf alte Werte reagieren, dafür bleiben die „Live …“-Sensoren da. Sie verdoppeln ungefähr, was die Live-Daten in den Recorder schreiben, und der Verlauf reicht so weit zurück, wie dein Recorder aufbewahrt (Standard 10 Tage). Eine Langzeitstatistik gibt es für sie nicht. Das Nachtragen braucht eine kommende Version von EBikeData; bis dahin zeigen die Sensoren dieselben Werte wie die Live-Sensoren.
+
 Die URL ist das Passwort: Wer sie kennt, kann Werte senden. Gib sie nicht weiter. Nur für das Smart System, nicht für eBike System 2 oder COBI.
 
 ### Voraussetzungen
@@ -1142,6 +1144,8 @@ How to set it up:
 3. Enter the webhook URL shown there in EBikeData under **Account → Home Assistant**: paste it, scan the QR code from the notification, or tap the "Open in EBikeData on the iPhone" link on the iPhone. With Home Assistant Cloud there is also a cloud URL that works on the road.
 
 The values show up as "Live …" sensors on the bike's device, together with "Live status" (active, connected without values, disconnected), "Live last update" and, once a location arrives, the "Live location" tracker. After 10 minutes without a message or on disconnect the values become unavailable. The app sends at most every 15 seconds, and in the background only while it is running over Bluetooth anyway.
+
+**History sensors (optional, experimental):** Without reception on the road, the live values of that time are lost. The second switch **Keep history sensors for values sent later** in the same menu adds "History …" sensors per bike. They get every live value with the time it was measured, and the app delivers the missed values as soon as Home Assistant can be reached again (up to 7 days back, without location). The chart then shows the whole ride, only the first few seconds of an outage stay open. These sensors are meant for charts only: automations and helpers would react to old values, which is what the "Live …" sensors remain for. They roughly double what the live data write to the recorder, and the history reaches as far back as your recorder keeps data (10 days by default). There are no long-term statistics for them. Delivering missed values needs an upcoming version of EBikeData; until then the sensors show the same values as the Live sensors.
 
 The URL is the password: anyone who knows it can send values, so keep it private. Smart System only, not eBike System 2 or COBI.
 

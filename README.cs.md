@@ -130,6 +130,8 @@ Nastavení:
 
 Hodnoty se zobrazí jako senzory „Live …“ u zařízení kola, spolu s „Live stav“ (aktivní, připojeno bez hodnot, odpojeno), „Live poslední aktualizace“ a jakmile přijde poloha, také tracker „Live poloha“. Po 10 minutách bez zprávy nebo po odpojení jsou hodnoty „nedostupné“. Aplikace posílá nejvýše každých 15 sekund a na pozadí jen tehdy, když stejně běží přes Bluetooth.
 
+**Senzory historie (volitelné, experimentální):** Bez signálu na cestě se živé hodnoty z té doby ztratí. Druhý přepínač **Senzory historie pro později doslané hodnoty** ve stejné nabídce vytvoří pro každé kolo navíc senzory „Historie …“. Dostanou každou živou hodnotu s časem jejího měření a aplikace doručí zmeškané hodnoty, jakmile je Home Assistant znovu dosažitelný (až 7 dní zpět, bez polohy). V grafu je pak jízda souvislá, otevřených zůstane jen prvních pár sekund výpadku. Senzory jsou určené jen pro grafy: automatizace a pomocníci by reagovali na staré hodnoty, k tomu zůstávají senzory „Live …“. Zhruba zdvojnásobí, co živá data zapisují do recorderu, a historie sahá tak daleko, jak dlouho recorder data uchovává (ve výchozím stavu 10 dní). Dlouhodobé statistiky pro ně nejsou. Doslání hodnot potřebuje některou z příštích verzí EBikeData; do té doby ukazují senzory stejné hodnoty jako senzory Live.
+
 URL je heslo: kdo ji zná, může posílat hodnoty, proto ji nikomu nedávejte. Jen pro Smart System, ne pro eBike System 2 ani COBI.
 
 ### Předpoklady

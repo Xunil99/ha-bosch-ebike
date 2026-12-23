@@ -130,6 +130,8 @@ Zo stel je het in:
 
 De waarden verschijnen als „Live …”-sensoren bij het apparaat van de fiets, samen met „Live status” (actief, verbonden zonder waarden, verbroken), „Live laatste update” en, zodra er een locatie binnenkomt, de tracker „Live locatie”. Na 10 minuten zonder bericht of bij het verbreken worden de waarden „niet beschikbaar”. De app stuurt hoogstens elke 15 seconden, en op de achtergrond alleen zolang hij toch al via Bluetooth draait.
 
+**Geschiedenis-sensoren (optioneel, experimenteel):** Zonder ontvangst onderweg gaan de livewaarden van die tijd verloren. Met de tweede schakelaar **Geschiedenis-sensoren voor later verstuurde waarden** in hetzelfde menu maakt de integratie per fiets ook „Geschiedenis …”-sensoren aan. Ze krijgen elke livewaarde met het tijdstip van de meting, en de app stuurt de gemiste waarden na zodra Home Assistant weer bereikbaar is (tot 7 dagen terug, zonder locatie). In de grafiek staat de rit dan doorlopend, alleen de eerste seconden van een gat blijven open. De sensoren zijn alleen voor grafieken bedoeld: automatiseringen en helpers zouden op oude waarden reageren, daarvoor blijven de „Live …”-sensoren. Ze verdubbelen ongeveer wat de livegegevens naar de recorder schrijven, en de geschiedenis reikt zo ver terug als je recorder bewaart (standaard 10 dagen). Langetermijnstatistieken zijn er niet voor. Het nasturen vraagt een komende versie van EBikeData; tot dan tonen de sensoren dezelfde waarden als de Live-sensoren.
+
 De URL is het wachtwoord: wie hem kent, kan waarden sturen, dus deel hem niet. Alleen voor het Smart System, niet voor eBike System 2 of COBI.
 
 ### Vereisten
