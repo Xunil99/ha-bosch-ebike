@@ -190,6 +190,198 @@ def test_deep_link_encodes_url():
     assert lw.webhook_path("abc") == "/api/webhook/abc"
 
 
+# --- Backfill ("Nachtrag") and the history sensors -------------------------
+
+NOW = datetime(2026, 12, 23, 11, 0, tzinfo=timezone.utc)
+BACKFILL = {
+    "backfill": 1,
+    "source": "EBikeData",
+    "app_version": "2.8.2 (44)",
+    "sent_at": "2026-12-23T10:20:07Z",
+    "bike_id": "bike-1",
+    "samples": [
+        {"time": "2026-12-23T10:02:00Z", "battery_percent": 82, "speed_kmh": 22.0,
+         "assist_level": 2, "assist_mode": "Tour+"},
+        {"time": "2026-12-23T10:02:15Z", "battery_percent": 82, "speed_kmh": 24.1},
+    ],
+}
+
+
+def _at(hour, minute, second=0, day=23):
+    return datetime(2026, 12, day, hour, minute, second, tzinfo=timezone.utc)
+
+
+def _bf(*entries):
+    return lw.parse_backfill({"backfill": 1, "samples": list(entries)}, NOW)
+
+
+def test_backfill_parses():
+    payload = lw.parse_backfill(BACKFILL, NOW)
+    assert isinstance(payload, lw.BackfillPayload)
+    assert payload.version == 1 and payload.bike_id == "bike-1"
+    assert len(payload.samples) == 2
+    first = payload.samples[0]
+    assert first.time == _at(10, 2) and first.time.tzinfo is timezone.utc
+    assert first.values["speed_kmh"] == 22.0 and first.values["assist_level"] == 2
+    assert first.values["assist_mode"] == "Tour+"
+    assert payload.samples[1].time == _at(10, 2, 15)
+
+
+def test_backfill_rejects_bad_shape():
+    for bad in (
+        {"backfill": True, "samples": []},
+        {"backfill": 0, "samples": []},
+        {"backfill": "1", "samples": []},
+        {"backfill": 1, "samples": {}},
+        {"backfill": 1},
+    ):
+        try:
+            lw.parse_backfill(bad, NOW)
+        except lw.PayloadError:
+            continue
+        raise AssertionError(bad)
+
+
+def test_backfill_drops_future_old_and_timeless():
+    payload = _bf(
+        {"time": "2026-12-23T11:06:00Z", "battery_percent": 80},
+        {"time": "2026-12-16T10:59:59Z", "battery_percent": 80},
+        {"battery_percent": 80},
+        "nonsense",
+        {"time": "2026-12-23T11:04:00Z", "battery_percent": 80},
+    )
+    assert [s.time for s in payload.samples] == [_at(11, 4)]
+
+
+def test_backfill_drops_implausible_values():
+    payload = _bf({"time": "2026-12-23T10:02:00Z", "battery_percent": 180, "speed_kmh": 20})
+    assert len(payload.samples) == 1
+    assert "battery_percent" not in payload.samples[0].values
+    assert payload.samples[0].values["speed_kmh"] == 20
+
+
+def test_backfill_caps_and_sorts():
+    entries = [
+        {"time": _at(10, 0, 0).replace(minute=59 - i).isoformat(), "battery_percent": 50}
+        for i in range(60)
+    ]
+    payload = _bf(*entries)
+    times = [s.time for s in payload.samples]
+    assert len(times) == lw.BACKFILL_MAX_SAMPLES == 50
+    assert times == sorted(times)
+    assert times[0] == _at(10, 0) and times[-1] == _at(10, 49)
+
+
+def test_parse_any_tells_the_two_apart():
+    assert isinstance(lw.parse_any(json.dumps(EXAMPLE), NOW), lw.LivePayload)
+    assert isinstance(lw.parse_any(json.dumps(BACKFILL).encode(), NOW), lw.BackfillPayload)
+    try:
+        lw.parse_any("x" * (lw.MAX_BODY_BYTES + 1), NOW)
+    except lw.PayloadError:
+        pass
+    else:
+        raise AssertionError("oversized body accepted")
+
+
+def test_old_parser_rejects_backfill():
+    # Why a backfill carries no "v": an integration that does not know it
+    # answers 400 and changes nothing, instead of reading it as "active".
+    try:
+        lw.parse_payload(BACKFILL)
+    except lw.PayloadError:
+        pass
+    else:
+        raise AssertionError("a backfill must not parse as a live payload")
+
+
+def test_history_time():
+    received = _at(10, 50)
+    assert lw.history_time(_at(10, 50), received) == _at(10, 50)
+    assert lw.history_time(_at(10, 10), received) == _at(10, 10)
+    assert lw.history_time(_at(10, 50, day=15), received) == received
+    assert lw.history_time(_at(10, 56), received) == received
+    assert lw.history_time(_at(10, 54), received) == _at(10, 54)
+    assert lw.history_time(None, received) == received
+
+
+def test_history_fields():
+    assert len(lw.HISTORY_FIELDS) == 10 == len(lw.ALL_HISTORY_KEYS)
+    by_field = {f.field: f for f in lw.LIVE_FIELDS}
+    for hist in lw.HISTORY_FIELDS:
+        assert hist.key.startswith("history_") and hist.key in lw.ALL_HISTORY_KEYS
+        assert hist.field != "slope_percent"
+        live = by_field[hist.field]
+        assert hist.key == "history_" + live.key[len("live_"):]
+        assert (hist.kind, hist.minimum, hist.maximum) == (live.kind, live.minimum, live.maximum)
+
+
+def test_sample_writes():
+    writes = lw.sample_writes({"battery_percent": 82, "assist_level": 2}, _at(10, 2))
+    assert [(w.key, w.value, w.when, w.force) for w in writes] == [
+        ("history_battery_percent", 82, _at(10, 2), False),
+        ("history_assist_mode", "2", _at(10, 2), False),
+    ]
+    assert lw.sample_writes({}, _at(10, 2)) == []
+
+
+def test_backfill_first_write_is_forced():
+    payload = _bf(
+        {"time": "2026-12-23T10:02:00Z", "battery_percent": 82},
+        {"time": "2026-12-23T10:02:15Z", "battery_percent": 82, "speed_kmh": 24.1},
+        {"time": "2026-12-23T10:02:30Z", "speed_kmh": 25.0},
+    )
+    writes, marker = lw.backfill_writes(payload.samples, None)
+    assert [(w.key, w.value, w.force) for w in writes] == [
+        ("history_battery_percent", 82, True),
+        ("history_battery_percent", 82, False),
+        ("history_speed", 24.1, True),
+        ("history_speed", 25.0, False),
+    ]
+    assert marker == _at(10, 2, 30)
+
+
+def test_backfill_gap_inserts_unavailable():
+    payload = _bf(
+        {"time": "2026-12-23T10:00:00Z", "battery_percent": 82},
+        {"time": "2026-12-23T10:11:00Z", "battery_percent": 81},
+    )
+    writes, _ = lw.backfill_writes(payload.samples, None)
+    gaps = [w for w in writes if w.value is None]
+    assert len(gaps) == 10 and {w.key for w in gaps} == set(lw.ALL_HISTORY_KEYS)
+    assert all(w.when == _at(10, 0, 1) for w in gaps)
+    assert writes[0].value == 82 and writes[-1].value == 81
+    assert [w.when for w in writes] == sorted(w.when for w in writes)
+    # Ten minutes exactly is no gap.
+    close = _bf(
+        {"time": "2026-12-23T10:00:00Z", "battery_percent": 82},
+        {"time": "2026-12-23T10:10:00Z", "battery_percent": 81},
+    )
+    assert all(w.value is not None for w in lw.backfill_writes(close.samples, None)[0])
+
+
+def test_backfill_marker():
+    samples = lw.parse_backfill(BACKFILL, NOW).samples
+    writes, marker = lw.backfill_writes(samples, _at(10, 2))
+    assert {w.when for w in writes} == {_at(10, 2, 15)} and marker == _at(10, 2, 15)
+    writes, marker = lw.backfill_writes(samples, _at(10, 5))
+    assert writes == [] and marker == _at(10, 5)
+    assert lw.backfill_writes([], None) == ([], None)
+
+
+def test_close_writes():
+    writes = lw.close_writes({"history_speed": _at(10, 40)})
+    assert [(w.key, w.when, w.value, w.force) for w in writes] == [
+        ("history_speed", _at(10, 40, 1), None, False)
+    ]
+
+
+def test_response_body():
+    assert lw.response_body(False) == {"ok": True}
+    assert lw.response_body(True) == {"ok": True, "accepts": ["backfill"]}
+    assert lw.response_body(True, 7) == {"ok": True, "accepts": ["backfill"], "accepted": 7}
+    assert lw.response_body(False, 7) == {"ok": True}
+
+
 def test_every_key_translated_in_every_language():
     files = [_INTEGRATION / "strings.json", *sorted((_INTEGRATION / "translations").glob("*.json"))]
     assert len(files) >= 5

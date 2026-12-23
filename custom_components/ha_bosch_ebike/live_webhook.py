@@ -16,11 +16,22 @@ Payload (version 1), every field of "sample" optional::
      "location": {"lat": 48.65, "lon": 12.46, "accuracy_m": 12.0}}
 
 Unknown fields are ignored. A higher "v" is processed as far as it is known.
+
+Backfill ("Nachtrag"): values the app could not deliver while it had no
+reception arrive later in a second kind of message, for the optional
+"History ..." sensors only (never for the Live sensors)::
+
+    {"backfill": 1, "source": "EBikeData", "app_version": "...",
+     "sent_at": ..., "bike_id": "<id or null>",
+     "samples": [{"time": ..., "battery_percent": 82, ...}, ...]}
+
+It carries no "v" on purpose: an integration that does not know it answers
+400 and changes nothing, instead of reading it as an "active" live message.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import math
 from typing import Any
@@ -43,6 +54,18 @@ TIMEOUT_SECONDS = 600
 MAX_BODY_BYTES = 16 * 1024
 
 DEEP_LINK_PREFIX = "ebikedata://homeassistant?url="
+
+# History sensors (options key) and the backfill message that feeds them.
+CONF_LIVE_HISTORY = "live_history"
+BACKFILL_VERSION = 1
+BACKFILL_MAX_SAMPLES = 50
+BACKFILL_MAX_AGE_SECONDS = 7 * 86400
+# A sample time this far ahead of our clock is taken as a wrong clock.
+FUTURE_TOLERANCE_SECONDS = 300
+# Two values further apart than this are not joined by a line.
+HISTORY_GAP_SECONDS = TIMEOUT_SECONDS
+# After the last backfill message the history sensors return to the present.
+HISTORY_SETTLE_SECONDS = 30
 
 
 class PayloadError(ValueError):
@@ -84,6 +107,18 @@ ALL_SENSOR_KEYS = tuple(f.key for f in LIVE_FIELDS) + (
     LIVE_STATUS_KEY,
     LIVE_LAST_UPDATE_KEY,
 )
+
+
+# The "History ..." sensors: every Live value the app also keeps in its own
+# log (the slope is shown live only), under history_... keys.
+HISTORY_FIELDS: tuple[LiveField, ...] = tuple(
+    LiveField(
+        "history_" + f.key[len("live_"):], f.field, f.kind, f.minimum, f.maximum
+    )
+    for f in LIVE_FIELDS
+    if f.field != "slope_percent"
+)
+ALL_HISTORY_KEYS = tuple(f.key for f in HISTORY_FIELDS)
 
 
 @dataclass
@@ -155,14 +190,7 @@ def parse_payload(data: Any) -> LivePayload:
     sample: dict[str, Any] | None = None
     sample_time = None
     if isinstance(raw_sample, dict):
-        sample = {}
-        for live in LIVE_FIELDS:
-            value = _clean(raw_sample.get(live.field), live)
-            if value is not None:
-                sample[live.field] = value
-        level = _number(raw_sample.get("assist_level"))
-        if level is not None and 0 <= level <= 20:
-            sample["assist_level"] = int(level) if float(level).is_integer() else level
+        sample = _clean_sample(raw_sample)
         sample_time = parse_time(raw_sample.get("time"))
 
     return LivePayload(
@@ -177,6 +205,19 @@ def parse_payload(data: Any) -> LivePayload:
         source=_short_text(data.get("source")),
         unknown_status=unknown_status,
     )
+
+
+def _clean_sample(raw: dict[str, Any]) -> dict[str, Any]:
+    """The usable fields of a "sample" object (live or backfill)."""
+    sample: dict[str, Any] = {}
+    for live in LIVE_FIELDS:
+        value = _clean(raw.get(live.field), live)
+        if value is not None:
+            sample[live.field] = value
+    level = _number(raw.get("assist_level"))
+    if level is not None and 0 <= level <= 20:
+        sample["assist_level"] = int(level) if float(level).is_integer() else level
+    return sample
 
 
 def _number(value: Any) -> float | int | None:
@@ -254,7 +295,7 @@ def field_value(sample: dict[str, Any] | None, live: LiveField) -> Any:
     if not sample:
         return None
     value = sample.get(live.field)
-    if live.key == "live_assist_mode" and value is None:
+    if live.field == "assist_mode" and value is None:
         level = sample.get("assist_level")
         return None if level is None else str(level)
     return value
@@ -281,6 +322,173 @@ def effective_status(status: str | None, expired: bool) -> str | None:
     if status is None:
         return None
     return STATUS_DISCONNECTED if expired else status
+
+
+# --- Backfill and the history sensors ---------------------------------------
+
+
+@dataclass(frozen=True)
+class BackfillSample:
+    """One missed sample: its time (UTC) and the cleaned fields."""
+
+    time: datetime
+    values: dict[str, Any]
+
+
+@dataclass
+class BackfillPayload:
+    """A parsed backfill message, samples in ascending order of time."""
+
+    version: int
+    bike_id: str | None
+    samples: list[BackfillSample]
+
+
+@dataclass(frozen=True)
+class HistoryWrite:
+    """One state to write to a History sensor. value None: unavailable."""
+
+    key: str
+    when: datetime
+    value: Any
+    force: bool = False
+
+
+def is_backfill(data: Any) -> bool:
+    return isinstance(data, dict) and "backfill" in data
+
+
+def parse_backfill(data: dict, now: datetime) -> BackfillPayload:
+    """Turn a decoded backfill message into a BackfillPayload.
+
+    Samples without a readable time, from the future (more than
+    FUTURE_TOLERANCE_SECONDS ahead of now) or older than
+    BACKFILL_MAX_AGE_SECONDS are dropped; so is everything beyond
+    BACKFILL_MAX_SAMPLES (the oldest are kept).
+    """
+    version = data.get("backfill")
+    if isinstance(version, bool) or not isinstance(version, int) or version < 1:
+        raise PayloadError('invalid "backfill"')
+    raw_samples = data.get("samples")
+    if not isinstance(raw_samples, list):
+        raise PayloadError('"samples" is not a list')
+
+    latest = now + timedelta(seconds=FUTURE_TOLERANCE_SECONDS)
+    earliest = now - timedelta(seconds=BACKFILL_MAX_AGE_SECONDS)
+    samples: list[BackfillSample] = []
+    for raw in raw_samples:
+        if not isinstance(raw, dict):
+            continue
+        time = parse_time(raw.get("time"))
+        if time is None or time > latest or time < earliest:
+            continue
+        samples.append(BackfillSample(time, _clean_sample(raw)))
+    samples.sort(key=lambda sample: sample.time)
+
+    bike_id = data.get("bike_id")
+    bike_id = bike_id.strip() if isinstance(bike_id, str) and bike_id.strip() else None
+    return BackfillPayload(version, bike_id, samples[:BACKFILL_MAX_SAMPLES])
+
+
+def parse_any(body: str | bytes, now: datetime) -> LivePayload | BackfillPayload:
+    """Parse a request body: a live payload or a backfill message."""
+    if isinstance(body, bytes):
+        if len(body) > MAX_BODY_BYTES:
+            raise PayloadError("body too large")
+        try:
+            body = body.decode("utf-8")
+        except UnicodeDecodeError as err:
+            raise PayloadError("body is not UTF-8") from err
+    if len(body) > MAX_BODY_BYTES:
+        raise PayloadError("body too large")
+    try:
+        data = json.loads(body)
+    except (ValueError, TypeError) as err:
+        raise PayloadError("invalid JSON") from err
+    if is_backfill(data):
+        return parse_backfill(data, now)
+    return parse_payload(data)
+
+
+def history_time(sample_time: datetime | None, received: datetime) -> datetime:
+    """The time a live value gets in the history: its own, if believable.
+
+    A state resent after an outage keeps its real (older) time. A time from
+    the future or older than the backfill limit is a wrong clock: then the
+    time of reception counts.
+    """
+    if sample_time is None:
+        return received
+    if sample_time > received + timedelta(seconds=FUTURE_TOLERANCE_SECONDS):
+        return received
+    if sample_time < received - timedelta(seconds=BACKFILL_MAX_AGE_SECONDS):
+        return received
+    return sample_time
+
+
+def sample_writes(
+    values: dict[str, Any], when: datetime, force: bool = False
+) -> list[HistoryWrite]:
+    """The History states one sample yields; fields without a value none."""
+    writes = []
+    for field in HISTORY_FIELDS:
+        value = field_value(values, field)
+        if value is not None:
+            writes.append(HistoryWrite(field.key, when, value, force))
+    return writes
+
+
+def backfill_writes(
+    samples: list[BackfillSample], after: datetime | None
+) -> tuple[list[HistoryWrite], datetime | None]:
+    """The History states a backfill yields, and the new marker.
+
+    Only samples newer than the marker "after" count (a packet sent twice
+    writes nothing the second time). The first write per sensor is forced:
+    a value equal to the sensor's current state would otherwise leave no row,
+    and the chart would stay empty up to the next change. Two samples more
+    than HISTORY_GAP_SECONDS apart get "unavailable" one second after the
+    earlier one, as the live values do after the timeout.
+    """
+    writes: list[HistoryWrite] = []
+    forced: set[str] = set()
+    marker = after
+    previous: datetime | None = None
+    for sample in samples:
+        if after is not None and sample.time <= after:
+            continue
+        if (
+            previous is not None
+            and (sample.time - previous).total_seconds() > HISTORY_GAP_SECONDS
+        ):
+            stamp = previous + timedelta(seconds=1)
+            writes.extend(HistoryWrite(key, stamp, None) for key in ALL_HISTORY_KEYS)
+        for write in sample_writes(sample.values, sample.time):
+            if write.key not in forced:
+                forced.add(write.key)
+                write = HistoryWrite(write.key, write.when, write.value, True)
+            writes.append(write)
+        previous = sample.time
+        marker = sample.time
+    return writes, marker
+
+
+def close_writes(newest: dict[str, datetime]) -> list[HistoryWrite]:
+    """End the lines: "unavailable" one second after each newest value."""
+    return [
+        HistoryWrite(key, when + timedelta(seconds=1), None)
+        for key, when in newest.items()
+    ]
+
+
+def response_body(history: bool, accepted: int | None = None) -> dict[str, Any]:
+    """The JSON answer to an accepted message."""
+    body: dict[str, Any] = {"ok": True}
+    if history:
+        body["accepts"] = ["backfill"]
+        if accepted is not None:
+            body["accepted"] = accepted
+    return body
 
 
 def webhook_path(webhook_id: str) -> str:
