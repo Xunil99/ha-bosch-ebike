@@ -269,11 +269,12 @@ def parse_time(value: Any) -> datetime | None:
         return None
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        # A time at the edge of the calendar overflows on its way to UTC.
+        return parsed.astimezone(timezone.utc)
+    except (ValueError, OverflowError):
         return None
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc)
 
 
 def resolve_bike(bike_id: str | None, bike_ids: list[str]) -> tuple[str | None, bool]:
@@ -342,6 +343,9 @@ class BackfillPayload:
     version: int
     bike_id: str | None
     samples: list[BackfillSample]
+    # The next value Home Assistant already has after these samples (the next
+    # sample of the outage, or its end); None if the sender does not say.
+    until: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -364,7 +368,8 @@ def parse_backfill(data: dict, now: datetime) -> BackfillPayload:
     Samples without a readable time, from the future (more than
     FUTURE_TOLERANCE_SECONDS ahead of now) or older than
     BACKFILL_MAX_AGE_SECONDS are dropped; so is everything beyond
-    BACKFILL_MAX_SAMPLES (the oldest are kept).
+    BACKFILL_MAX_SAMPLES (the oldest are kept). "until" from the future is a
+    wrong clock and counts as not given.
     """
     version = data.get("backfill")
     if isinstance(version, bool) or not isinstance(version, int) or version < 1:
@@ -387,7 +392,10 @@ def parse_backfill(data: dict, now: datetime) -> BackfillPayload:
 
     bike_id = data.get("bike_id")
     bike_id = bike_id.strip() if isinstance(bike_id, str) and bike_id.strip() else None
-    return BackfillPayload(version, bike_id, samples[:BACKFILL_MAX_SAMPLES])
+    until = parse_time(data.get("until"))
+    if until is not None and until > latest:
+        until = None
+    return BackfillPayload(version, bike_id, samples[:BACKFILL_MAX_SAMPLES], until)
 
 
 def parse_any(body: str | bytes, now: datetime) -> LivePayload | BackfillPayload:
@@ -439,38 +447,43 @@ def sample_writes(
 
 
 def backfill_writes(
-    samples: list[BackfillSample], after: datetime | None
+    samples: list[BackfillSample],
+    after: datetime | None,
+    until: datetime | None = None,
 ) -> tuple[list[HistoryWrite], datetime | None]:
     """The History states a backfill yields, and the new marker.
 
     Only samples newer than the marker "after" count (a packet sent twice
-    writes nothing the second time). The first write per sensor is forced:
-    a value equal to the sensor's current state would otherwise leave no row,
-    and the chart would stay empty up to the next change. Two samples more
-    than HISTORY_GAP_SECONDS apart get "unavailable" one second after the
-    earlier one, as the live values do after the timeout.
+    writes nothing the second time). Every write is forced: a value equal to
+    the sensor's current state would otherwise leave no row, and wherever Home
+    Assistant itself wrote "unavailable" inside the outage (restart, reload)
+    the chart would stay empty up to the next change. Two samples more than
+    HISTORY_GAP_SECONDS apart get "unavailable" one second after the earlier
+    one, as the live values do after the timeout; so does the last sample if
+    the next known value ("until") is that far away.
     """
     writes: list[HistoryWrite] = []
-    forced: set[str] = set()
     marker = after
     previous: datetime | None = None
     for sample in samples:
         if after is not None and sample.time <= after:
             continue
-        if (
-            previous is not None
-            and (sample.time - previous).total_seconds() > HISTORY_GAP_SECONDS
-        ):
-            stamp = previous + timedelta(seconds=1)
-            writes.extend(HistoryWrite(key, stamp, None) for key in ALL_HISTORY_KEYS)
-        for write in sample_writes(sample.values, sample.time):
-            if write.key not in forced:
-                forced.add(write.key)
-                write = HistoryWrite(write.key, write.when, write.value, True)
-            writes.append(write)
+        if previous is not None:
+            writes.extend(_gap_writes(previous, sample.time))
+        writes.extend(sample_writes(sample.values, sample.time, force=True))
         previous = sample.time
         marker = sample.time
+    if previous is not None and until is not None:
+        writes.extend(_gap_writes(previous, until))
     return writes, marker
+
+
+def _gap_writes(earlier: datetime, later: datetime) -> list[HistoryWrite]:
+    """ "unavailable" right after "earlier" if "later" is too far away."""
+    if (later - earlier).total_seconds() <= HISTORY_GAP_SECONDS:
+        return []
+    stamp = earlier + timedelta(seconds=1)
+    return [HistoryWrite(key, stamp, None) for key in ALL_HISTORY_KEYS]
 
 
 def close_writes(newest: dict[str, datetime]) -> list[HistoryWrite]:

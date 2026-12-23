@@ -324,7 +324,10 @@ def test_sample_writes():
     assert lw.sample_writes({}, _at(10, 2)) == []
 
 
-def test_backfill_first_write_is_forced():
+def test_backfill_every_write_is_forced():
+    # Every value of a backfill gets its own row: Home Assistant itself may
+    # have written "unavailable" somewhere inside the outage (restart, reload),
+    # and an equal value after it would otherwise leave the chart blank.
     payload = _bf(
         {"time": "2026-12-23T10:02:00Z", "battery_percent": 82},
         {"time": "2026-12-23T10:02:15Z", "battery_percent": 82, "speed_kmh": 24.1},
@@ -333,11 +336,52 @@ def test_backfill_first_write_is_forced():
     writes, marker = lw.backfill_writes(payload.samples, None)
     assert [(w.key, w.value, w.force) for w in writes] == [
         ("history_battery_percent", 82, True),
-        ("history_battery_percent", 82, False),
+        ("history_battery_percent", 82, True),
         ("history_speed", 24.1, True),
-        ("history_speed", 25.0, False),
+        ("history_speed", 25.0, True),
     ]
     assert marker == _at(10, 2, 30)
+
+
+def test_backfill_until_closes_the_stretch():
+    # "until" names the next value Home Assistant already has (or the end of
+    # the outage). More than ten minutes after the last sample: the line ends.
+    def message(until):
+        data = {"backfill": 1, "samples": [
+            {"time": "2026-12-23T10:19:45Z", "speed_kmh": 38.0},
+            {"time": "2026-12-23T10:20:00Z", "speed_kmh": 40.0},
+        ]}
+        if until is not None:
+            data["until"] = until
+        return lw.parse_backfill(data, NOW)
+
+    late = message("2026-12-23T10:45:00Z")
+    assert late.until == _at(10, 45)
+    writes, marker = lw.backfill_writes(late.samples, None, late.until)
+    closing = [w for w in writes if w.value is None]
+    assert {w.key for w in closing} == set(lw.ALL_HISTORY_KEYS) and len(closing) == 10
+    assert all(w.when == _at(10, 20, 1) for w in closing)
+    assert writes[-len(closing) - 1].value == 40.0 and marker == _at(10, 20)
+    # Ten minutes or less, no "until", an unreadable one or one before the last
+    # sample: the line stays open.
+    # A time from the future is a wrong clock and counts as none.
+    for until in ("2026-12-23T10:30:00Z", None, "soon", 7, "2026-12-23T10:00:00Z", "2026-12-23T11:06:00Z"):
+        payload = message(until)
+        writes, _ = lw.backfill_writes(payload.samples, None, payload.until)
+        assert all(w.value is not None for w in writes), until
+    # A packet sent twice writes nothing, not even the end.
+    assert lw.backfill_writes(late.samples, _at(10, 20), late.until) == ([], _at(10, 20))
+
+
+def test_times_outside_the_calendar_are_dropped():
+    # Converting such a time to UTC overflows; that must not escape as an
+    # exception (Home Assistant would log the webhook id with the traceback).
+    for bad in ("0001-01-01T00:00:00+14:00", "9999-12-31T23:59:59-14:00"):
+        assert lw.parse_time(bad) is None, bad
+        assert _bf({"time": bad, "battery_percent": 80}).samples == []
+        live = dict(EXAMPLE, sent_at=bad)
+        live["sample"] = dict(EXAMPLE["sample"], time=bad)
+        assert lw.parse_payload(live).sample_time is None
 
 
 def test_backfill_gap_inserts_unavailable():

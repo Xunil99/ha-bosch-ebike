@@ -279,7 +279,7 @@ class LiveHub:
         if bike_id is None:
             return 0
         after = self._backfill_marker.get(bike_id)
-        writes, marker = backfill_writes(payload.samples, after)
+        writes, marker = backfill_writes(payload.samples, after, payload.until)
         if marker is not None:
             self._backfill_marker[bike_id] = marker
         self._write_history(bike_id, writes)
