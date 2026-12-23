@@ -85,12 +85,14 @@
       },
       "live_webhook": {
         "title": "Live data from the EBikeData app",
-        "description": "The iPhone app EBikeData can send the bike's live values (battery, speed, power, assist mode and more) to Home Assistant while it is connected to the bike over Bluetooth. They show up as \"Live …\" sensors on the bike's device. Experimental: values may be missing or arrive late.\n\nWebhook URL (enter it in EBikeData under Settings, Home Assistant):\n\n`{url}`\n\nThrough Home Assistant Cloud: `{cloud_url}`\n\n[Open in EBikeData on the iPhone]({deep_link})\n\nAnyone who knows this URL can send values, so keep it private. After switching it on, a notification shows the URL again (with a QR code if Home Assistant can draw one).",
+        "description": "The iPhone app EBikeData can send the bike's live values (battery, speed, power, assist mode and more) to Home Assistant while it is connected to the bike over Bluetooth. They show up as \"Live …\" sensors on the bike's device. Experimental: values may be missing or arrive late.\n\nWebhook URL (enter it in EBikeData under Settings, Home Assistant):\n\n`{url}`\n\nThrough Home Assistant Cloud: `{cloud_url}`\n\n[Open in EBikeData on the iPhone]({deep_link})\n\nAnyone who knows this URL can send values, so keep it private. After switching it on, a notification shows the URL again (with a QR code if Home Assistant can draw one).\n\n{history_support}",
         "data": {
-          "live_webhook": "Receive live data from EBikeData"
+          "live_webhook": "Receive live data from EBikeData",
+          "live_history": "Keep history sensors for values sent later"
         },
         "data_description": {
-          "live_webhook": "Off by default. Switching it off stops receiving; the URL stays the same."
+          "live_webhook": "Off by default. Switching it off stops receiving; the URL stays the same.",
+          "live_history": "Off by default. Adds \"History …\" sensors that also receive values the app could not deliver while it had no reception. For charts only: automations and helpers would react to old values. Roughly doubles what the live data write to the recorder."
         }
       }
     }
@@ -345,6 +347,36 @@
       },
       "live_last_update": {
         "name": "Live last update"
+      },
+      "history_battery_percent": {
+        "name": "History battery level"
+      },
+      "history_remaining_energy": {
+        "name": "History remaining energy"
+      },
+      "history_battery_temperature": {
+        "name": "History battery temperature"
+      },
+      "history_speed": {
+        "name": "History speed"
+      },
+      "history_assist_mode": {
+        "name": "History assist mode"
+      },
+      "history_rider_power": {
+        "name": "History rider power"
+      },
+      "history_motor_power": {
+        "name": "History motor power"
+      },
+      "history_cadence": {
+        "name": "History cadence"
+      },
+      "history_odometer": {
+        "name": "History odometer"
+      },
+      "history_rider_share": {
+        "name": "History rider share"
       },
       "reachable_range": {
         "name": "Reachable Range {mode}"

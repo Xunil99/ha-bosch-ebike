@@ -85,12 +85,14 @@
       },
       "live_webhook": {
         "title": "Live-Daten aus der App EBikeData",
-        "description": "Die iPhone-App EBikeData kann die Live-Werte des Bikes (Akku, Tempo, Leistung, Unterstützungsstufe und mehr) an Home Assistant schicken, solange sie per Bluetooth mit dem Bike verbunden ist. Sie erscheinen als „Live …“-Sensoren am Gerät des Bikes. Experimentell: Werte können fehlen oder verspätet ankommen.\n\nWebhook-URL (in EBikeData unter Einstellungen, Home Assistant eintragen):\n\n`{url}`\n\nÜber Home Assistant Cloud: `{cloud_url}`\n\n[Auf dem iPhone in EBikeData öffnen]({deep_link})\n\nWer diese URL kennt, kann Werte senden, also behalte sie für dich. Nach dem Einschalten zeigt eine Benachrichtigung die URL noch einmal (mit QR-Code, wenn Home Assistant einen zeichnen kann).",
+        "description": "Die iPhone-App EBikeData kann die Live-Werte des Bikes (Akku, Tempo, Leistung, Unterstützungsstufe und mehr) an Home Assistant schicken, solange sie per Bluetooth mit dem Bike verbunden ist. Sie erscheinen als „Live …“-Sensoren am Gerät des Bikes. Experimentell: Werte können fehlen oder verspätet ankommen.\n\nWebhook-URL (in EBikeData unter Einstellungen, Home Assistant eintragen):\n\n`{url}`\n\nÜber Home Assistant Cloud: `{cloud_url}`\n\n[Auf dem iPhone in EBikeData öffnen]({deep_link})\n\nWer diese URL kennt, kann Werte senden, also behalte sie für dich. Nach dem Einschalten zeigt eine Benachrichtigung die URL noch einmal (mit QR-Code, wenn Home Assistant einen zeichnen kann).\n\n{history_support}",
         "data": {
-          "live_webhook": "Live-Daten von EBikeData empfangen"
+          "live_webhook": "Live-Daten von EBikeData empfangen",
+          "live_history": "Verlaufs-Sensoren für nachgetragene Werte"
         },
         "data_description": {
-          "live_webhook": "Standard ist aus. Ausschalten beendet den Empfang, die URL bleibt gleich."
+          "live_webhook": "Standard ist aus. Ausschalten beendet den Empfang, die URL bleibt gleich.",
+          "live_history": "Standard ist aus. Legt „Verlauf …“-Sensoren an, die auch die Werte bekommen, die die App ohne Empfang nicht senden konnte. Nur für Diagramme: Automationen und Helfer würden auf alte Werte reagieren. Verdoppelt ungefähr, was die Live-Daten in den Recorder schreiben."
         }
       }
     }
@@ -345,6 +347,36 @@
       },
       "live_last_update": {
         "name": "Live: Letzte Aktualisierung"
+      },
+      "history_battery_percent": {
+        "name": "Verlauf Akkustand"
+      },
+      "history_remaining_energy": {
+        "name": "Verlauf Restenergie"
+      },
+      "history_battery_temperature": {
+        "name": "Verlauf Akkutemperatur"
+      },
+      "history_speed": {
+        "name": "Verlauf Tempo"
+      },
+      "history_assist_mode": {
+        "name": "Verlauf Unterstützungsstufe"
+      },
+      "history_rider_power": {
+        "name": "Verlauf Fahrerleistung"
+      },
+      "history_motor_power": {
+        "name": "Verlauf Motorleistung"
+      },
+      "history_cadence": {
+        "name": "Verlauf Trittfrequenz"
+      },
+      "history_odometer": {
+        "name": "Verlauf Kilometerstand"
+      },
+      "history_rider_share": {
+        "name": "Verlauf Eigenanteil"
       },
       "reachable_range": {
         "name": "Reichweite {mode}"

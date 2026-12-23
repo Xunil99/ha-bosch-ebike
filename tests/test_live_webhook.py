@@ -398,6 +398,35 @@ def test_every_key_translated_in_every_language():
         for placeholder in ("{url}", "{cloud_url}", "{deep_link}"):
             assert placeholder in desc, (path.name, placeholder)
         assert lw.CONF_LIVE_WEBHOOK in step["live_webhook"]["data"]
+        # History sensors: a name per key, the second switch and its hint.
+        for key in lw.ALL_HISTORY_KEYS:
+            assert sensors[key]["name"], (path.name, key)
+        assert "{history_support}" in desc, path.name
+        for part in ("data", "data_description"):
+            assert step["live_webhook"][part][lw.CONF_LIVE_HISTORY], (path.name, part)
+
+
+def test_history_names_follow_live_names():
+    prefixes = {
+        "strings.json": ("Live ", "History "),
+        "en.json": ("Live ", "History "),
+        "de.json": ("Live-", "Verlauf "),
+        "nl.json": ("Live ", "Geschiedenis "),
+        "cs.json": ("Live ", "Historie "),
+    }
+    files = [_INTEGRATION / "strings.json", *sorted((_INTEGRATION / "translations").glob("*.json"))]
+    for path in files:
+        live_prefix, history_prefix = prefixes[path.name]
+        sensors = json.loads(path.read_text(encoding="utf-8"))["entity"]["sensor"]
+        for hist in lw.HISTORY_FIELDS:
+            live_name = sensors["live_" + hist.key[len("history_"):]]["name"]
+            assert live_name.startswith(live_prefix), (path.name, live_name)
+            expected = history_prefix + live_name[len(live_prefix):]
+            assert sensors[hist.key]["name"] == expected, (path.name, hist.key)
+    de = json.loads((_INTEGRATION / "translations" / "de.json").read_text(encoding="utf-8"))
+    assert de["entity"]["sensor"]["history_battery_percent"]["name"] == "Verlauf Akkustand"
+    cs = json.loads((_INTEGRATION / "translations" / "cs.json").read_text(encoding="utf-8"))
+    assert cs["entity"]["sensor"]["history_battery_percent"]["name"] == "Historie stav baterie"
 
 
 if __name__ == "__main__":

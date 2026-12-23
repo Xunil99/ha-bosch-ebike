@@ -85,12 +85,14 @@
       },
       "live_webhook": {
         "title": "Živá data z aplikace EBikeData",
-        "description": "Aplikace EBikeData pro iPhone může posílat živé hodnoty kola (baterie, rychlost, výkon, režim podpory a další) do Home Assistant, dokud je s kolem spojena přes Bluetooth. Zobrazí se jako senzory „Live …“ u zařízení kola. Experimentální: hodnoty mohou chybět nebo přijít se zpožděním.\n\nURL webhooku (zadejte ji v EBikeData v Nastavení, Home Assistant):\n\n`{url}`\n\nPřes Home Assistant Cloud: `{cloud_url}`\n\n[Otevřít v EBikeData na iPhonu]({deep_link})\n\nKdo tuto URL zná, může posílat hodnoty, proto ji nikomu nedávejte. Po zapnutí ukáže oznámení URL znovu (s QR kódem, pokud ho Home Assistant umí nakreslit).",
+        "description": "Aplikace EBikeData pro iPhone může posílat živé hodnoty kola (baterie, rychlost, výkon, režim podpory a další) do Home Assistant, dokud je s kolem spojena přes Bluetooth. Zobrazí se jako senzory „Live …“ u zařízení kola. Experimentální: hodnoty mohou chybět nebo přijít se zpožděním.\n\nURL webhooku (zadejte ji v EBikeData v Nastavení, Home Assistant):\n\n`{url}`\n\nPřes Home Assistant Cloud: `{cloud_url}`\n\n[Otevřít v EBikeData na iPhonu]({deep_link})\n\nKdo tuto URL zná, může posílat hodnoty, proto ji nikomu nedávejte. Po zapnutí ukáže oznámení URL znovu (s QR kódem, pokud ho Home Assistant umí nakreslit).\n\n{history_support}",
         "data": {
-          "live_webhook": "Přijímat živá data z EBikeData"
+          "live_webhook": "Přijímat živá data z EBikeData",
+          "live_history": "Senzory historie pro později doslané hodnoty"
         },
         "data_description": {
-          "live_webhook": "Ve výchozím stavu vypnuto. Vypnutím příjem skončí, URL zůstane stejná."
+          "live_webhook": "Ve výchozím stavu vypnuto. Vypnutím příjem skončí, URL zůstane stejná.",
+          "live_history": "Ve výchozím stavu vypnuto. Vytvoří senzory „Historie …“, které dostanou i hodnoty, jež aplikace bez signálu nemohla odeslat. Jen pro grafy: automatizace a pomocníci by reagovali na staré hodnoty. Zhruba zdvojnásobí, co živá data zapisují do recorderu."
         }
       }
     }
@@ -345,6 +347,36 @@
       },
       "live_last_update": {
         "name": "Live poslední aktualizace"
+      },
+      "history_battery_percent": {
+        "name": "Historie stav baterie"
+      },
+      "history_remaining_energy": {
+        "name": "Historie zbývající energie"
+      },
+      "history_battery_temperature": {
+        "name": "Historie teplota baterie"
+      },
+      "history_speed": {
+        "name": "Historie rychlost"
+      },
+      "history_assist_mode": {
+        "name": "Historie režim podpory"
+      },
+      "history_rider_power": {
+        "name": "Historie výkon jezdce"
+      },
+      "history_motor_power": {
+        "name": "Historie výkon motoru"
+      },
+      "history_cadence": {
+        "name": "Historie kadence"
+      },
+      "history_odometer": {
+        "name": "Historie stav tachometru"
+      },
+      "history_rider_share": {
+        "name": "Historie podíl jezdce"
       },
       "reachable_range": {
         "name": "Dojezd {mode}"

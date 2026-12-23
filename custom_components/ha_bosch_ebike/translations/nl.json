@@ -85,12 +85,14 @@
       },
       "live_webhook": {
         "title": "Livegegevens uit de app EBikeData",
-        "description": "De iPhone-app EBikeData kan de livewaarden van de fiets (accu, snelheid, vermogen, ondersteuningsniveau en meer) naar Home Assistant sturen, zolang hij via Bluetooth met de fiets verbonden is. Ze verschijnen als \"Live …\"-sensoren bij het apparaat van de fiets. Experimenteel: waarden kunnen ontbreken of later binnenkomen.\n\nWebhook-URL (vul hem in EBikeData in onder Instellingen, Home Assistant):\n\n`{url}`\n\nVia Home Assistant Cloud: `{cloud_url}`\n\n[Op de iPhone in EBikeData openen]({deep_link})\n\nWie deze URL kent, kan waarden sturen, dus houd hem voor jezelf. Na het inschakelen toont een melding de URL nog een keer (met QR-code als Home Assistant er een kan tekenen).",
+        "description": "De iPhone-app EBikeData kan de livewaarden van de fiets (accu, snelheid, vermogen, ondersteuningsniveau en meer) naar Home Assistant sturen, zolang hij via Bluetooth met de fiets verbonden is. Ze verschijnen als \"Live …\"-sensoren bij het apparaat van de fiets. Experimenteel: waarden kunnen ontbreken of later binnenkomen.\n\nWebhook-URL (vul hem in EBikeData in onder Instellingen, Home Assistant):\n\n`{url}`\n\nVia Home Assistant Cloud: `{cloud_url}`\n\n[Op de iPhone in EBikeData openen]({deep_link})\n\nWie deze URL kent, kan waarden sturen, dus houd hem voor jezelf. Na het inschakelen toont een melding de URL nog een keer (met QR-code als Home Assistant er een kan tekenen).\n\n{history_support}",
         "data": {
-          "live_webhook": "Livegegevens van EBikeData ontvangen"
+          "live_webhook": "Livegegevens van EBikeData ontvangen",
+          "live_history": "Geschiedenis-sensoren voor later verstuurde waarden"
         },
         "data_description": {
-          "live_webhook": "Standaard uit. Uitschakelen stopt het ontvangen, de URL blijft gelijk."
+          "live_webhook": "Standaard uit. Uitschakelen stopt het ontvangen, de URL blijft gelijk.",
+          "live_history": "Standaard uit. Maakt „Geschiedenis …”-sensoren aan die ook de waarden krijgen die de app zonder ontvangst niet kon versturen. Alleen voor grafieken: automatiseringen en helpers zouden op oude waarden reageren. Verdubbelt ongeveer wat de livegegevens naar de recorder schrijven."
         }
       }
     }
@@ -345,6 +347,36 @@
       },
       "live_last_update": {
         "name": "Live laatste update"
+      },
+      "history_battery_percent": {
+        "name": "Geschiedenis accuniveau"
+      },
+      "history_remaining_energy": {
+        "name": "Geschiedenis resterende energie"
+      },
+      "history_battery_temperature": {
+        "name": "Geschiedenis accutemperatuur"
+      },
+      "history_speed": {
+        "name": "Geschiedenis snelheid"
+      },
+      "history_assist_mode": {
+        "name": "Geschiedenis ondersteuningsniveau"
+      },
+      "history_rider_power": {
+        "name": "Geschiedenis trapvermogen"
+      },
+      "history_motor_power": {
+        "name": "Geschiedenis motorvermogen"
+      },
+      "history_cadence": {
+        "name": "Geschiedenis trapfrequentie"
+      },
+      "history_odometer": {
+        "name": "Geschiedenis kilometerstand"
+      },
+      "history_rider_share": {
+        "name": "Geschiedenis eigen aandeel"
       },
       "reachable_range": {
         "name": "Actieradius {mode}"
