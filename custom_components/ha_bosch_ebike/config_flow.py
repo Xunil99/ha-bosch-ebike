@@ -60,7 +60,12 @@ from .const import (
 )
 from .device_lookup import device_for_bike
 from .entry_title import unique_title
-from .live_webhook import CONF_LIVE_WEBHOOK, CONF_LIVE_WEBHOOK_ID, deep_link
+from .live_webhook import (
+    CONF_LIVE_HISTORY,
+    CONF_LIVE_WEBHOOK,
+    CONF_LIVE_WEBHOOK_ID,
+    deep_link,
+)
 from .profile_extra import bike_label
 
 _LOGGER = logging.getLogger(__name__)
@@ -507,13 +512,25 @@ class BoschEBikeOptionsFlowHandler(OptionsFlow):
             async_dismiss_url_notification,
             async_show_url_notification,
             async_webhook_urls,
+            history_unsupported_text,
+            supports_state_timestamp,
         )
 
         webhook_id = self.config_entry.data[CONF_LIVE_WEBHOOK_ID]
         current = self.config_entry.options or {}
         enabled_before = bool(current.get(CONF_LIVE_WEBHOOK))
+        # The "History ..." sensors: offered only where Home Assistant can
+        # write a state with a time of its own; they count only with the
+        # live data switched on.
+        history_possible = supports_state_timestamp()
+        history_before = bool(current.get(CONF_LIVE_HISTORY))
         if user_input is not None:
             enabled = bool(user_input.get(CONF_LIVE_WEBHOOK))
+            history = (
+                enabled
+                and history_possible
+                and bool(user_input.get(CONF_LIVE_HISTORY))
+            )
             if enabled and not enabled_before:
                 await async_show_url_notification(
                     self.hass, self.config_entry.entry_id, webhook_id
@@ -521,7 +538,12 @@ class BoschEBikeOptionsFlowHandler(OptionsFlow):
             elif not enabled:
                 async_dismiss_url_notification(self.hass, self.config_entry.entry_id)
             return self.async_create_entry(
-                title="", data={**current, CONF_LIVE_WEBHOOK: enabled}
+                title="",
+                data={
+                    **current,
+                    CONF_LIVE_WEBHOOK: enabled,
+                    CONF_LIVE_HISTORY: history,
+                },
             )
 
         # The cloudhook is only created once the user switched it on.
@@ -529,15 +551,23 @@ class BoschEBikeOptionsFlowHandler(OptionsFlow):
             self.hass, webhook_id, create_cloudhook=enabled_before
         )
         best = urls["cloud_url"] or urls["url"]
+        schema: dict[Any, Any] = {
+            vol.Optional(CONF_LIVE_WEBHOOK, default=enabled_before): bool
+        }
+        if history_possible:
+            schema[vol.Optional(CONF_LIVE_HISTORY, default=history_before)] = bool
         return self.async_show_form(
             step_id="live_webhook",
-            data_schema=vol.Schema(
-                {vol.Optional(CONF_LIVE_WEBHOOK, default=enabled_before): bool}
-            ),
+            data_schema=vol.Schema(schema),
             description_placeholders={
                 "url": urls["url"] or "-",
                 "cloud_url": urls["cloud_url"] or "-",
                 "deep_link": deep_link(best) if best else "-",
+                "history_support": (
+                    ""
+                    if history_possible
+                    else history_unsupported_text(self.hass.config.language)
+                ),
             },
         )
 

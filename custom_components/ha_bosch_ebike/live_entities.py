@@ -8,9 +8,16 @@ Availability: the values are unavailable after 10 minutes without a message
 or after "disconnected"; Live status and Last update stay available. No
 RestoreEntity: after a restart the values are unavailable until new data
 arrives.
+
+The optional "History ..." sensors (option "live_history") mirror the values
+with the time they were measured, including values the app delivers later.
+They are written with hass.states.async_set(..., timestamp=...), carry no
+state class (so no long-term statistics are built from late values) and are
+meant for charts, not for automations.
 """
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from homeassistant.components.device_tracker import SourceType, TrackerEntity
@@ -21,6 +28,8 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import (
     PERCENTAGE,
+    STATE_UNAVAILABLE,
+    EntityCategory,
     UnitOfEnergy,
     UnitOfLength,
     UnitOfPower,
@@ -34,6 +43,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from .const import DOMAIN
 from .live_hub import LiveHub, signal_for
 from .live_webhook import (
+    HISTORY_FIELDS,
     LIVE_FIELDS,
     LIVE_LAST_UPDATE_KEY,
     LIVE_LOCATION_KEY,
@@ -82,6 +92,80 @@ def build_live_sensors(hub: LiveHub, bikes: list[dict]) -> list[SensorEntity]:
         entities.append(LiveStatusSensor(hub, bike_id, drive_name))
         entities.append(LiveLastUpdateSensor(hub, bike_id, drive_name))
     return entities
+
+
+def build_history_sensors(hub: LiveHub, bikes: list[dict]) -> list[SensorEntity]:
+    """All "History ..." sensors for the bikes of the entry."""
+    entities: list[SensorEntity] = []
+    for bike in bikes:
+        bike_id = bike.get("id")
+        if not bike_id:
+            continue
+        drive_name = (bike.get("driveUnit") or {}).get("productName") or "eBike"
+        for field in HISTORY_FIELDS:
+            entities.append(HistoryValueSensor(hub, bike_id, drive_name, field))
+    return entities
+
+
+class HistoryValueSensor(SensorEntity):
+    """One live value with the time it was measured (History speed, ...).
+
+    The hub writes every state itself, with that time. The entity only keeps
+    the last value, so a write by Home Assistant (after a rename, say) gives
+    the same state and adds nothing to the history.
+    """
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _attr_available = False
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, hub: LiveHub, bike_id: str, drive_name: str, field: LiveField) -> None:
+        self._hub = hub
+        self._bike_id = bike_id
+        self._key = field.key
+        self._attr_unique_id = f"{bike_id}_{field.key}"
+        self._attr_translation_key = field.key
+        self._attr_device_info = _device_info(bike_id, drive_name)
+        unit, device_class, _state_class, icon = _SENSOR_META[
+            "live_" + field.key[len("history_"):]
+        ]
+        self._attr_native_unit_of_measurement = unit
+        self._attr_device_class = device_class
+        if icon:
+            self._attr_icon = icon
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self._hub.history_entities[(self._bike_id, self._key)] = self
+
+    async def async_will_remove_from_hass(self) -> None:
+        if self._hub.history_entities.get((self._bike_id, self._key)) is self:
+            del self._hub.history_entities[(self._bike_id, self._key)]
+        await super().async_will_remove_from_hass()
+
+    @callback
+    def async_set_history(self, value: Any, when: datetime, force: bool = False) -> None:
+        """Write one state with its own time. value None: unavailable."""
+        current = self.hass.states.get(self.entity_id)
+        if current is None:
+            return
+        self._attr_native_value = value
+        self._attr_available = value is not None
+        if value is None:
+            state = STATE_UNAVAILABLE
+        else:
+            # The same text Home Assistant would write for this value (unit
+            # conversion, rounding), so a write of its own changes nothing.
+            stringify = getattr(self, "_stringify_state", None)
+            state = stringify(True) if stringify else str(self.state)
+        self.hass.states.async_set(
+            self.entity_id,
+            state,
+            dict(current.attributes),
+            force_update=force,
+            timestamp=when.timestamp(),
+        )
 
 
 class _LiveEntity:

@@ -1157,9 +1157,11 @@ async def async_setup_entry(
 
     # Experimental live data from EBikeData (webhook), only while switched on.
     if coordinator.live_hub is not None:
-        from .live_entities import build_live_sensors
+        from .live_entities import build_history_sensors, build_live_sensors
 
         entities.extend(build_live_sensors(coordinator.live_hub, bikes))
+        if coordinator.live_hub.history:
+            entities.extend(build_history_sensors(coordinator.live_hub, bikes))
 
     async_add_entities(scope_for_entry(hass, entry, entities))
 

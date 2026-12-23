@@ -48,8 +48,18 @@ from .const import (
 )
 from .coordinator import BoschEBikeCoordinator
 from .device_lookup import device_for_bike, device_for_identifier
-from .live_hub import LiveHub, async_delete_cloudhook, async_dismiss_url_notification
-from .live_webhook import CONF_LIVE_WEBHOOK, CONF_LIVE_WEBHOOK_ID
+from .live_hub import (
+    LiveHub,
+    async_delete_cloudhook,
+    async_dismiss_url_notification,
+    supports_state_timestamp,
+)
+from .live_webhook import (
+    ALL_HISTORY_KEYS,
+    CONF_LIVE_HISTORY,
+    CONF_LIVE_WEBHOOK,
+    CONF_LIVE_WEBHOOK_ID,
+)
 from .profile_extra import bike_label as _bike_label
 
 _LOGGER = logging.getLogger(__name__)
@@ -280,7 +290,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 data={**entry.data, CONF_LIVE_WEBHOOK_ID: secrets.token_hex(16)},
             )
         if entry.options.get(CONF_LIVE_WEBHOOK):
-            live_hub = LiveHub(hass, entry, coordinator, entry.data[CONF_LIVE_WEBHOOK_ID])
+            # The "History ..." sensors: a second switch, and only where Home
+            # Assistant can write a state with a time of its own.
+            history = (
+                bool(entry.options.get(CONF_LIVE_HISTORY))
+                and supports_state_timestamp()
+            )
+            live_hub = LiveHub(
+                hass,
+                entry,
+                coordinator,
+                entry.data[CONF_LIVE_WEBHOOK_ID],
+                history=history,
+            )
+            if not history:
+                _remove_live_entities(hass, entry, ALL_HISTORY_KEYS)
         else:
             _remove_live_entities(hass, entry)
     coordinator.live_hub = live_hub
@@ -330,15 +354,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
-def _remove_live_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
+def _remove_live_entities(
+    hass: HomeAssistant, entry: ConfigEntry, keys: tuple[str, ...] | None = None
+) -> None:
     """Drop the EBikeData "Live ..." entities once the option is off.
 
     Otherwise they stay behind as "no longer provided" registry entries.
     Matched exactly on their unique_ids (plain or shared-bike scoped).
+    Without keys: all of them, Live and History. With keys: only those (the
+    History sensors, when only their switch is off).
     """
     from .live_webhook import ALL_SENSOR_KEYS, LIVE_LOCATION_KEY
 
-    keys = (*ALL_SENSOR_KEYS, LIVE_LOCATION_KEY)
+    if keys is None:
+        keys = (*ALL_SENSOR_KEYS, LIVE_LOCATION_KEY, *ALL_HISTORY_KEYS)
     registry = er.async_get(hass)
     prefix = f"{entry.entry_id}_"
     for reg_entry in er.async_entries_for_config_entry(registry, entry.entry_id):

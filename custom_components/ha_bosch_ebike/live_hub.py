@@ -4,6 +4,10 @@ The parsing lives in live_webhook.py (no Home Assistant imports). This module
 registers the webhook of one config entry, keeps the latest live state per
 bike, re-arms the 10-minute timeout and tells the "Live ..." entities about
 changes through the dispatcher.
+
+With the option "history sensors" it also feeds the "History ..." sensors:
+every live value with its own time, and the values the app sends later in a
+backfill message. A backfill never touches the Live entities.
 """
 from __future__ import annotations
 
@@ -11,30 +15,72 @@ from dataclasses import dataclass
 from datetime import datetime
 from http import HTTPStatus
 import logging
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Any, Callable
 
 from aiohttp import web
 
 from homeassistant.components import webhook
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, StateMachine, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .live_webhook import (
+    HISTORY_SETTLE_SECONDS,
     PAYLOAD_VERSION,
     TIMEOUT_SECONDS,
+    BackfillPayload,
+    HistoryWrite,
     LivePayload,
     PayloadError,
+    backfill_writes,
+    close_writes,
     deep_link,
-    parse_body,
+    history_time,
+    parse_any,
     resolve_bike,
+    response_body,
+    sample_writes,
+    values_available,
     webhook_path,
 )
 
+if TYPE_CHECKING:
+    from .live_entities import HistoryValueSensor
+
 _LOGGER = logging.getLogger(__name__)
+
+
+def supports_state_timestamp() -> bool:
+    """Whether this Home Assistant can write a state with a time of its own.
+
+    The History sensors need hass.states.async_set(..., timestamp=...). Older
+    versions do not have it; then there are no History sensors.
+    """
+    try:
+        func = getattr(StateMachine.async_set, "__wrapped__", StateMachine.async_set)
+        code = func.__code__
+        names = code.co_varnames[: code.co_argcount + code.co_kwonlyargcount]
+    except AttributeError:
+        return False
+    return "timestamp" in names
+
+
+# Shown in the options step when the History sensors are not possible.
+HISTORY_UNSUPPORTED_TEXT = {
+    "en": "The history sensors need a newer Home Assistant version; they are not offered here.",
+    "de": "Die Verlaufs-Sensoren brauchen eine neuere Version von Home Assistant; hier werden sie nicht angeboten.",
+    "nl": "De geschiedenis-sensoren hebben een nieuwere versie van Home Assistant nodig; hier worden ze niet aangeboden.",
+    "cs": "Senzory historie potřebují novější verzi Home Assistant; zde se nenabízejí.",
+}
+
+
+def history_unsupported_text(language: str | None) -> str:
+    return HISTORY_UNSUPPORTED_TEXT.get(
+        (language or "en").split("-")[0].lower(), HISTORY_UNSUPPORTED_TEXT["en"]
+    )
 
 
 @dataclass
@@ -60,7 +106,12 @@ class LiveHub:
     """The webhook of one config entry and the live state of its bikes."""
 
     def __init__(
-        self, hass: HomeAssistant, entry: ConfigEntry, coordinator: Any, webhook_id: str
+        self,
+        hass: HomeAssistant,
+        entry: ConfigEntry,
+        coordinator: Any,
+        webhook_id: str,
+        history: bool = False,
     ) -> None:
         self.hass = hass
         self.entry = entry
@@ -68,6 +119,18 @@ class LiveHub:
         self.webhook_id = webhook_id
         self.states: dict[str, BikeLiveState] = {}
         self._timers: dict[str, CALLBACK_TYPE] = {}
+        # History sensors (option "live_history"): the entities register
+        # themselves here by (bike id, key).
+        self.history = history
+        self.history_entities: dict[tuple[str, str], HistoryValueSensor] = {}
+        # Time of the newest value written per History sensor: where its line
+        # ends when the values stop.
+        self._history_newest: dict[tuple[str, str], datetime] = {}
+        # Newest backfill sample taken per bike; older or equal ones are
+        # dropped, so a packet sent twice writes nothing.
+        self._backfill_marker: dict[str, datetime] = {}
+        # Running while a backfill for a bike is under way.
+        self._settle: dict[str, CALLBACK_TYPE] = {}
         self._registered = False
         self._warned_version = False
         self._warned_guess = False
@@ -102,22 +165,31 @@ class LiveHub:
         if self._registered:
             webhook.async_unregister(self.hass, self.webhook_id)
             self._registered = False
-        for cancel in self._timers.values():
+        for cancel in (*self._timers.values(), *self._settle.values()):
             cancel()
         self._timers.clear()
+        self._settle.clear()
 
     async def _async_handle_webhook(
         self, hass: HomeAssistant, webhook_id: str, request: Any
     ) -> web.Response:
         try:
-            payload = parse_body(await request.text())
+            payload = parse_any(await request.text(), dt_util.utcnow())
         except PayloadError as err:
             _LOGGER.debug("EBikeData webhook: rejected payload (%s)", err)
             return web.json_response(
                 {"ok": False, "error": str(err)}, status=HTTPStatus.BAD_REQUEST
             )
+        if isinstance(payload, BackfillPayload):
+            # Without the History sensors a backfill is accepted and dropped;
+            # the answer without "accepts" tells the app to stop sending them.
+            if not self.history:
+                return web.json_response(response_body(False))
+            return web.json_response(
+                response_body(True, self.async_apply_backfill(payload))
+            )
         self.async_apply(payload)
-        return web.json_response({"ok": True})
+        return web.json_response(response_body(self.history))
 
     @callback
     def async_apply(self, payload: LivePayload) -> None:
@@ -160,6 +232,17 @@ class LiveHub:
             state.location = payload.location
 
         self._arm_timeout(bike_id)
+        if self.history:
+            if payload.sample is not None:
+                when = history_time(payload.sample_time, state.last_received)
+                # While a backfill is under way the sensor's current state may
+                # be an old value; forced, so an equal live value keeps its row.
+                self._write_history(
+                    bike_id,
+                    sample_writes(payload.sample, when, force=bike_id in self._settle),
+                )
+            if payload.status == "disconnected":
+                self._close_history(bike_id)
         if (
             payload.location is not None
             and bike_id not in self.trackers
@@ -177,8 +260,72 @@ class LiveHub:
             self._timers.pop(bike_id, None)
             self.states.setdefault(bike_id, BikeLiveState()).expired = True
             async_dispatcher_send(self.hass, signal_for(self.entry.entry_id, bike_id))
+            if self.history:
+                self._close_history(bike_id)
 
         self._timers[bike_id] = async_call_later(self.hass, TIMEOUT_SECONDS, _expired)
+
+    # --- History sensors ----------------------------------------------------
+
+    @callback
+    def async_apply_backfill(self, payload: BackfillPayload) -> int:
+        """Write a backfill to the History sensors of its bike.
+
+        Returns the number of samples taken. Touches nothing of the live
+        state: no status, no last update, no timeout, no location, no signal
+        to the Live entities.
+        """
+        bike_id, _guessed = resolve_bike(payload.bike_id, self.bike_ids())
+        if bike_id is None:
+            return 0
+        after = self._backfill_marker.get(bike_id)
+        writes, marker = backfill_writes(payload.samples, after)
+        if marker is not None:
+            self._backfill_marker[bike_id] = marker
+        self._write_history(bike_id, writes)
+        self._arm_settle(bike_id)
+        return sum(1 for sample in payload.samples if after is None or sample.time > after)
+
+    def _write_history(self, bike_id: str, writes: list[HistoryWrite]) -> None:
+        for write in writes:
+            entity = self.history_entities.get((bike_id, write.key))
+            if entity is None:
+                continue
+            entity.async_set_history(write.value, write.when, write.force)
+            if write.value is not None:
+                newest = self._history_newest.get((bike_id, write.key))
+                if newest is None or write.when > newest:
+                    self._history_newest[(bike_id, write.key)] = write.when
+
+    def _close_history(self, bike_id: str) -> None:
+        """End the lines of a bike: unavailable right after the newest value."""
+        newest = {
+            key: when
+            for (bike, key), when in self._history_newest.items()
+            if bike == bike_id
+        }
+        self._write_history(bike_id, close_writes(newest))
+
+    def _arm_settle(self, bike_id: str) -> None:
+        """After the last backfill message, return the sensors to the present."""
+        if cancel := self._settle.pop(bike_id, None):
+            cancel()
+
+        @callback
+        def _settled(_now: datetime) -> None:
+            self._settle.pop(bike_id, None)
+            state = self.state(bike_id)
+            if state.sample and values_available(state.status, state.expired):
+                when = history_time(
+                    state.sample_time, state.last_received or dt_util.utcnow()
+                )
+                self._write_history(bike_id, sample_writes(state.sample, when))
+            else:
+                self._close_history(bike_id)
+
+        self._settle[bike_id] = async_call_later(
+            self.hass, HISTORY_SETTLE_SECONDS, _settled
+        )
 
 
 async def async_webhook_urls(
