@@ -1,6 +1,10 @@
 #ifdef USE_ESP32
 
 #include "bosch_ebike_ldi.h"
+#if defined(USE_BOSCH_EBIKE_LDI_SYNC) && !defined(USE_BOSCH_EBIKE_LDI_SHARED_IDENTITY)
+// codegen emits _SYNC only together with _SHARED_IDENTITY; the sync code uses its helpers.
+#error "USE_BOSCH_EBIKE_LDI_SYNC needs USE_BOSCH_EBIKE_LDI_SHARED_IDENTITY"
+#endif
 #include "esphome/core/log.h"
 #include "esphome/core/helpers.h"
 #include "esphome/core/application.h"
@@ -20,6 +24,10 @@ extern "C" {
 #include "nvs_flash.h"
 #include "nimble/nimble_port.h"
 #include "nimble/nimble_port_freertos.h"
+#ifdef USE_BOSCH_EBIKE_LDI_SYNC
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#endif
 #include "host/ble_hs.h"
 #include "host/ble_uuid.h"
 #include "host/ble_gap.h"
@@ -448,20 +456,24 @@ static bool parse_shared_bonds(const char *str, std::vector<SharedBond> &out, bo
 // touches the store this early, so skipping ble_hs_lock() is safe as well.
 enum SecState { SEC_MISSING, SEC_EQUAL, SEC_DIFFERS };
 
-static bool store_sec_read(int obj_type, const ble_addr_t &addr, struct ble_store_value_sec &out) {
+// `locked`: go through ble_store_read(), which takes ble_hs_lock() like every
+// other host store access. The bond sync uses it at runtime, while the host
+// task is running; the boot import has no host task yet and skips the lock.
+static bool store_sec_read(int obj_type, const ble_addr_t &addr, struct ble_store_value_sec &out, bool locked = false) {
   union ble_store_key key;
   union ble_store_value cur;
   std::memset(&key, 0, sizeof key);
   std::memset(&cur, 0, sizeof cur);
   key.sec.peer_addr = addr;
-  if (ble_hs_cfg.store_read_cb(obj_type, &key, &cur) != 0) return false;
+  const int rc = locked ? ble_store_read(obj_type, &key, &cur) : ble_hs_cfg.store_read_cb(obj_type, &key, &cur);
+  if (rc != 0) return false;
   out = cur.sec;
   return true;
 }
 
-static SecState store_sec_state(int obj_type, const struct ble_store_value_sec &want) {
+static SecState store_sec_state(int obj_type, const struct ble_store_value_sec &want, bool locked = false) {
   struct ble_store_value_sec cur;
-  if (!store_sec_read(obj_type, want.peer_addr, cur)) return SEC_MISSING;
+  if (!store_sec_read(obj_type, want.peer_addr, cur, locked)) return SEC_MISSING;
   uint8_t a[SEC_BLOB_LEN], b[SEC_BLOB_LEN];
   sec_to_blob(cur, a);
   sec_to_blob(want, b);
@@ -595,8 +607,16 @@ static int gap_event_handler(struct ble_gap_event *event, void *arg) {
       ESP_LOGI(TAG, "GAP CONNECT status=%d conn_handle=%u",
                event->connect.status, event->connect.conn_handle);
       if (event->connect.status == 0) {
-        g_conn.conn_handle = event->connect.conn_handle;
+#ifdef USE_BOSCH_EBIKE_LDI_SYNC
+        // On a bond-resume NimBLE may deliver ENC_CHANGE before this CONNECT
+        // (see below): the link is already encrypted then, and the sync reads
+        // that (sync_pairing_in_progress). A disconnect resets g_conn, so the
+        // same handle here is this link.
+        if (g_conn.conn_handle != event->connect.conn_handle) g_conn.encrypted = false;
+#else
         g_conn.encrypted = false;
+#endif
+        g_conn.conn_handle = event->connect.conn_handle;
         // A bike connected -> pairing succeeded; close the discoverable window
         // so we drop to private advertising on the next disconnect.
         g_pairing_until_ms = 0;
@@ -613,8 +633,16 @@ static int gap_event_handler(struct ble_gap_event *event, void *arg) {
     case BLE_GAP_EVENT_DISCONNECT: {
       ESP_LOGW(TAG, "GAP DISCONNECT reason=0x%02x",
                event->disconnect.reason);
+#ifdef USE_BOSCH_EBIKE_LDI_SYNC
+      const bool was_encrypted = g_conn.encrypted;
+#endif
       g_conn = ConnectionContext{};
       if (g_instance) g_instance->on_connect_state_change(false);
+#ifdef USE_BOSCH_EBIKE_LDI_SYNC
+      // A link that dropped before it was encrypted may be a pairing that
+      // failed half way; see note_pairing_activity().
+      if (g_instance && !was_encrypted) g_instance->note_pairing_activity();
+#endif
       start_advertising();
       return 0;
     }
@@ -622,6 +650,11 @@ static int gap_event_handler(struct ble_gap_event *event, void *arg) {
       ESP_LOGI(TAG, "Encryption changed status=%d conn_handle=%u",
                event->enc_change.status, event->enc_change.conn_handle);
       if (event->enc_change.status == 0) {
+        // A pairing (or a bond-resume) just completed. Only flags the bond sync
+        // to look at the store later: no store access from this callback.
+#ifdef USE_BOSCH_EBIKE_LDI_SYNC
+        if (g_instance) g_instance->note_bonds_changed();
+#endif
         // IMPORTANT: use the conn_handle from the event itself, NOT
         // g_conn.conn_handle. On bond-resume reconnects NimBLE delivers
         // ENC_CHANGE before BLE_GAP_EVENT_CONNECT to user-space, so our
@@ -664,6 +697,12 @@ static int gap_event_handler(struct ble_gap_event *event, void *arg) {
       if (ble_gap_conn_find(event->repeat_pairing.conn_handle, &desc) == 0) {
         ble_store_util_delete_peer(&desc.peer_id_addr);
       }
+#ifdef USE_BOSCH_EBIKE_LDI_SYNC
+      if (g_instance) {
+        g_instance->note_bonds_changed();
+        g_instance->note_pairing_activity();
+      }
+#endif
       return BLE_GAP_REPEAT_PAIRING_RETRY;
     }
     case BLE_GAP_EVENT_PASSKEY_ACTION: {
@@ -893,6 +932,27 @@ static int on_diag_chr(uint16_t conn_handle, const struct ble_gatt_error *error,
 }
 
 // ---- ESPHome Component lifecycle -------------------------------------------
+#ifdef USE_BOSCH_EBIKE_LDI_SYNC
+// The bond sync syncs at most MAX_RECORDS bonds in one datagram.
+#if MYNEWT_VAL(BLE_STORE_MAX_BONDS) > 4
+#error "Bond sync carries at most 4 bonds: set CONFIG_BT_NIMBLE_MAX_BONDS to 4 or less"
+#endif
+
+// While the bond sync writes a bond (g_sync_write_task is its task), a full
+// store must not evict the oldest bond to make room; see sync_write(). Every
+// other store overflow, including the ones during a pairing on the host task,
+// gets the stack's default handling as before. NimBLE calls this in the task of
+// the failing write, so the task handle tells the two apart without a flag that
+// another task could see.
+static TaskHandle_t g_sync_write_task = nullptr;
+static int sync_store_status_cb(struct ble_store_status_event *event, void *arg) {
+  if (event->event_code == BLE_STORE_EVENT_OVERFLOW && g_sync_write_task != nullptr &&
+      g_sync_write_task == xTaskGetCurrentTaskHandle())
+    return BLE_HS_EREJECT;
+  return ble_store_util_status_rr(event, arg);
+}
+#endif
+
 void BoschEbikeLdi::setup() {
   g_instance = this;
   g_device_name_cache = this->device_name_;
@@ -929,7 +989,11 @@ void BoschEbikeLdi::setup() {
   ble_hs_cfg.sm_mitm = 0;
   ble_hs_cfg.sm_our_key_dist = BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID;
   ble_hs_cfg.sm_their_key_dist = BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID;
+#ifdef USE_BOSCH_EBIKE_LDI_SYNC
+  ble_hs_cfg.store_status_cb = sync_store_status_cb;
+#else
   ble_hs_cfg.store_status_cb = ble_store_util_status_rr;
+#endif
 
   ble_svc_gap_init();
   ble_svc_gatt_init();
@@ -940,13 +1004,36 @@ void BoschEbikeLdi::setup() {
   // because the host restores the peers' IRKs into the controller's resolving
   // list during sync. Bonds written later would not resolve the bike's private
   // address until the next reboot.
+  //
+  // With bond sync on and a clock above 0, the bridge has synced or had a
+  // local change, so the store (not the YAML) is the truth: importing the old
+  // `bonds:` string again would resurrect a bond that was removed meanwhile.
+  // The first boot (generation 0) seeds from `bonds:` as before. Whether or not
+  // the import runs, the sync is told what `bonds:` holds: a bond equal to it is
+  // the starting point, never a pairing (add_sync_seeds_()), also when a
+  // firmware without `sync:` refilled the store from `bonds:` in between.
+#ifdef USE_BOSCH_EBIKE_LDI_SYNC
+  this->sync_.set_host(this);
+  if (this->sync_.begin()) this->add_sync_seeds_();
+  if (this->sync_.enabled() && this->sync_.clock() > 0) {
+    if (this->shared_bonds_ != nullptr)
+      ESP_LOGI(TAG, "Shared identity: not importing bonds, bond sync is at clock %u",
+               (unsigned) this->sync_.clock());
+  } else {
+    this->import_shared_bonds_();
+  }
+#else
   this->import_shared_bonds_();
+#endif
 #endif  // USE_BOSCH_EBIKE_LDI_SHARED_IDENTITY
 
   nimble_port_freertos_init(ble_host_task);
 }
 
 void BoschEbikeLdi::loop() {
+#ifdef USE_BOSCH_EBIKE_LDI_SYNC
+  this->sync_.loop();
+#endif
   if (this->connection_dirty_) {
     this->connection_dirty_ = false;
     bool s = this->pending_connected_state_;
@@ -1076,6 +1163,9 @@ void BoschEbikeLdi::dump_config() {
   }
 #endif
   ESP_LOGCONFIG(TAG, "  Status: v0.6 – advertising watchdog (issue #59)");
+#ifdef USE_BOSCH_EBIKE_LDI_SYNC
+  this->sync_.dump_config();
+#endif
 }
 
 float BoschEbikeLdi::get_setup_priority() const {
@@ -1120,6 +1210,10 @@ void BoschEbikeLdi::on_live_data_notify(const uint8_t *data, size_t len) {
 void BoschEbikeLdi::clear_bonding() {
   ESP_LOGW(TAG, "Clearing all bonded peers from NVS");
   ble_store_clear();
+#ifdef USE_BOSCH_EBIKE_LDI_SYNC
+  ESP_LOGW(TAG, "Bond sync is on: clearing the bonds here clears them on all synced bridges");
+  this->sync_.note_deleted_all();
+#endif
 }
 
 #ifdef USE_BOSCH_EBIKE_LDI_SHARED_IDENTITY
@@ -1217,8 +1311,228 @@ void BoschEbikeLdi::export_bonds() {
   ESP_LOGW(TAG, "SHARED_BONDS: %s", ctx.text.c_str());
 }
 
+#ifdef USE_BOSCH_EBIKE_LDI_SYNC
+void BoschEbikeLdi::add_sync_seeds_() {
+  std::vector<SharedBond> bonds;
+  if (this->shared_bonds_ == nullptr || !parse_shared_bonds(this->shared_bonds_, bonds, false)) return;
+  for (const SharedBond &b : bonds) {
+    uint8_t peer[SEC_BLOB_LEN], our[SEC_BLOB_LEN];
+    sec_to_blob(b.peer, peer);
+    sec_to_blob(b.our, our);
+    this->sync_.add_seed(peer, our);
+  }
+}
+#endif
+
 #endif  // USE_BOSCH_EBIKE_LDI_SHARED_IDENTITY
 
+#ifdef USE_BOSCH_EBIKE_LDI_SYNC
+// ---- Bond sync: the store side ----------------------------------------------
+// Everything below runs on the ESPHome main loop task, from BondSync::loop().
+//
+// Thread safety against the NimBLE host task: the public store API
+// (ble_store_read/write/delete, ble_store_iterate, ble_store_util_count,
+// ble_store_util_delete_peer, ble_gap_conn_find_by_addr) takes ble_hs_lock()
+// itself, so it can be called from any task, and clear_bonding() above already
+// does. Writing a peer record and deleting a peer also update the controller's
+// resolving list; with controller-based privacy (the default here,
+// CONFIG_BT_NIMBLE_HOST_BASED_PRIVACY off) that preempts advertising and
+// scanning (ble_gap_preempt) and waits for the controller's HCI answer. That
+// blocks the calling task until the host task has processed the answer, which
+// is why these calls must never run in a NimBLE callback but are fine here.
+// Nothing below touches the store except through that API (the raw store
+// callbacks used by the boot import are not used here: the host task runs now).
+
+bool BoschEbikeLdi::sync_ready() { return g_ble_synced; }
+
+bool BoschEbikeLdi::collect_bonds_(std::vector<bond_sync::LocalBike> &out) {
+  out.clear();
+  int rc = ble_store_iterate(
+      BLE_STORE_OBJ_TYPE_PEER_SEC,
+      [](int, union ble_store_value *val, void *cookie) -> int {
+        auto *list = static_cast<std::vector<bond_sync::LocalBike> *>(cookie);
+        const struct ble_store_value_sec &peer = val->sec;
+        union ble_store_key key;
+        union ble_store_value our;
+        std::memset(&key, 0, sizeof key);
+        std::memset(&our, 0, sizeof our);
+        key.sec.peer_addr = peer.peer_addr;
+        if (ble_store_read_our_sec(&key.sec, &our.sec) != 0) return 0;
+        bond_sync::LocalBike b;
+        // One bike per bridge here: every bond is slot 0, as in export_bonds().
+        b.slot = 0;
+        sec_to_blob(peer, b.peer);
+        sec_to_blob(our.sec, b.our);
+        std::memcpy(b.addr, b.peer, bond_sync::ADDR_LEN);
+        list->push_back(b);
+        return 0;
+      },
+      &out);
+  return rc == 0;
+}
+
+bool BoschEbikeLdi::sync_collect(std::vector<bond_sync::LocalBike> &out) {
+  if (!g_ble_synced) return false;
+  return this->collect_bonds_(out);
+}
+
+static ble_addr_t wire_addr(const uint8_t *addr7) {
+  ble_addr_t a;
+  a.type = addr7[0];
+  std::memcpy(a.val, addr7 + 1, 6);
+  return a;
+}
+
+// Is the bike connected right now? NimBLE knows the link by the bike's address
+// (ble_gap_conn_find_by_addr resolves an identity address to the connection);
+// g_conn covers a link that is still being set up.
+bool BoschEbikeLdi::bike_connected_(const uint8_t *addr7) {
+  ble_addr_t a = wire_addr(addr7);
+  struct ble_gap_conn_desc desc;
+  return ble_gap_conn_find_by_addr(&a, &desc) == 0 || g_conn.conn_handle != BLE_HS_CONN_HANDLE_NONE;
+}
+
+static bool sync_entry(const bond_sync::Entry &e, SharedBond &b);
+
+// Can this entry be written? Everything that may say no is decided here, before
+// the bond sync saves its marker and touches the store (see sync_write()).
+//
+// A bike that is connected right now keeps its bond until it disconnects:
+// rewriting or deleting a bond under a live encrypted link would drop it
+// mid-ride. Only that bike waits; the others are merged at once.
+bond_sync::ApplyResult BoschEbikeLdi::sync_check_write(const bond_sync::Entry &e) {
+  using bond_sync::ApplyResult;
+  if (!g_ble_synced) return ApplyResult::DEFERRED;
+  SharedBond b;
+  if (!sync_entry(e, b)) return ApplyResult::INVALID;
+  const SecState our_state = store_sec_state(BLE_STORE_OBJ_TYPE_OUR_SEC, b.our, true);
+  const SecState peer_state = store_sec_state(BLE_STORE_OBJ_TYPE_PEER_SEC, b.peer, true);
+  if (our_state == SEC_EQUAL && peer_state == SEC_EQUAL) return ApplyResult::APPLIED;
+  if (this->bike_connected_(e.meta.addr)) return ApplyResult::DEFERRED;
+  // Never let NimBLE make room by itself. A write into a full store runs the
+  // overflow handler, whose default (ble_store_util_status_rr) deletes the
+  // OLDEST bond, and that can be a bike that works fine. So the counts are
+  // checked first (our_sec and peer_sec each have their own limit), and the
+  // overflow handler refuses while this task is writing (see
+  // sync_store_status_cb). An eviction the stack does on its own during a
+  // pairing is not a deletion: that bond stays on the other bridges, and is not
+  // written back here while the store is full.
+#if MYNEWT_VAL(BLE_STORE_MAX_BONDS) > 0
+  int n_our = 0, n_peer = 0;
+  if (ble_store_util_count(BLE_STORE_OBJ_TYPE_OUR_SEC, &n_our) != 0 ||
+      ble_store_util_count(BLE_STORE_OBJ_TYPE_PEER_SEC, &n_peer) != 0)
+    return ApplyResult::FAILED;
+  if ((our_state == SEC_MISSING && n_our >= MYNEWT_VAL(BLE_STORE_MAX_BONDS)) ||
+      (peer_state == SEC_MISSING && n_peer >= MYNEWT_VAL(BLE_STORE_MAX_BONDS))) {
+    return ApplyResult::STORE_FULL;  // the core says so, at most once a minute
+  }
+#endif
+  return ApplyResult::WRITE;
+}
+
+// Parses and checks the records of an entry like the boot import does
+// (blob_to_sec).
+static bool sync_entry(const bond_sync::Entry &e, SharedBond &b) {
+  b.slot = e.meta.slot;
+  return blob_to_sec(e.peer, b.peer) && blob_to_sec(e.our, b.our) && ble_addr_cmp(&b.peer.peer_addr, &b.our.peer_addr) == 0 &&
+         std::memcmp(e.meta.addr, e.peer, bond_sync::ADDR_LEN) == 0;
+}
+
+// Writes the records of an entry that sync_check_write() let through.
+bond_sync::ApplyResult BoschEbikeLdi::sync_write(const bond_sync::Entry &e) {
+  using bond_sync::ApplyResult;
+  SharedBond b;
+  if (!g_ble_synced || !sync_entry(e, b)) return ApplyResult::FAILED;
+  const SecState our_state = store_sec_state(BLE_STORE_OBJ_TYPE_OUR_SEC, b.our, true);
+  const SecState peer_state = store_sec_state(BLE_STORE_OBJ_TYPE_PEER_SEC, b.peer, true);
+  // our_sec first, as in the boot import. The public write functions also put
+  // the peer's IRK into the controller's resolving list (the controller is up
+  // now), which the boot import has to leave to the host's own restore.
+  // The previous own record, to put back if the peer record cannot be written:
+  // an own record of the new keys next to a peer record of the old ones would be
+  // a bond that never works.
+  struct ble_store_value_sec prev_our;
+  bool have_prev = false;
+  if (our_state == SEC_DIFFERS) {
+    struct ble_store_key_sec k;
+    std::memset(&k, 0, sizeof k);
+    k.peer_addr = b.our.peer_addr;
+    have_prev = ble_store_read_our_sec(&k, &prev_our) == 0;
+  }
+  g_sync_write_task = xTaskGetCurrentTaskHandle();
+  int rc = 0;
+  bool wrote_our = false;
+  if (our_state != SEC_EQUAL) {
+    rc = ble_store_write_our_sec(&b.our);
+    wrote_our = rc == 0;
+  }
+  if (rc == 0 && peer_state != SEC_EQUAL) rc = ble_store_write_peer_sec(&b.peer);
+  g_sync_write_task = nullptr;
+  if (rc != 0) {
+    ESP_LOGW(TAG, "Bond sync: writing a bond failed rc=%d", rc);
+    // No half bond: an our_sec this call created, without its peer_sec, would
+    // use up a store entry and be seen as a bond of its own; one it replaced
+    // goes back to what it was.
+    if (wrote_our && our_state == SEC_MISSING) {
+      union ble_store_key key;
+      std::memset(&key, 0, sizeof key);
+      key.sec.peer_addr = b.our.peer_addr;
+      ble_store_delete(BLE_STORE_OBJ_TYPE_OUR_SEC, &key);
+    } else if (wrote_our && have_prev) {
+      if (ble_store_write_our_sec(&prev_our) != 0)
+        ESP_LOGW(TAG, "Bond sync: could not restore the previous own record after a failed write");
+    }
+    return ApplyResult::FAILED;
+  }
+  this->sync_changed_ = true;
+  return ApplyResult::APPLIED;
+}
+
+bond_sync::ApplyResult BoschEbikeLdi::sync_remove(const uint8_t *addr7) {
+  using bond_sync::ApplyResult;
+  if (!g_ble_synced) return ApplyResult::DEFERRED;
+  ble_addr_t addr = wire_addr(addr7);
+  struct ble_store_value_sec probe;
+  std::memset(&probe, 0, sizeof probe);
+  probe.peer_addr = addr;
+  if (store_sec_state(BLE_STORE_OBJ_TYPE_OUR_SEC, probe, true) != SEC_MISSING ||
+      store_sec_state(BLE_STORE_OBJ_TYPE_PEER_SEC, probe, true) != SEC_MISSING) {
+    if (this->bike_connected_(addr7)) return ApplyResult::DEFERRED;
+    int rc = ble_store_util_delete_peer(&addr);
+    if (rc != 0) {
+      ESP_LOGW(TAG, "Bond sync: deleting a bond failed rc=%d", rc);
+      return ApplyResult::FAILED;
+    }
+    this->sync_changed_ = true;
+  }
+  return ApplyResult::APPLIED;
+}
+
+int BoschEbikeLdi::sync_slots() { return 1; }
+
+bond_sync::ApplyResult BoschEbikeLdi::sync_assign_slots(const std::vector<bond_sync::SlotAssign> &) {
+  return bond_sync::ApplyResult::APPLIED;  // one bike, no slots
+}
+
+bool BoschEbikeLdi::sync_pairing_in_progress() {
+  return g_conn.conn_handle != BLE_HS_CONN_HANDLE_NONE && !g_conn.encrypted;
+}
+
+void BoschEbikeLdi::sync_done() {
+  if (!this->sync_changed_) return;
+  this->sync_changed_ = false;
+  ESP_LOGI(TAG, "Bond sync: bond store updated");
+  // The whitelist is built from the store when advertising starts, so
+  // advertising has to restart for the new set to take effect. Not while the
+  // bike is connected: nothing is advertising, and the next disconnect starts
+  // it again with the new whitelist. A pairing window stays as it is,
+  // start_advertising() reads it.
+  if (!this->last_published_connected_) {
+    ble_gap_adv_stop();
+    start_advertising();
+  }
+}
+#endif  // USE_BOSCH_EBIKE_LDI_SYNC
 
 void BoschEbikeLdi::start_pairing() {
   g_pairing_until_ms = millis() + PAIRING_WINDOW_MS;

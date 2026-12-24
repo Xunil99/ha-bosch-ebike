@@ -139,7 +139,7 @@ Zusätzlich zur Cloud-Integration findest du im Unterordner [`esphome/`](https:/
 
 Komplette Anleitung: **[esphome/README.md](https://github.com/Xunil99/ha-bosch-ebike/blob/main/esphome/README.md)**
 
-**Mehrere Bridges für ein Bike (optional):** Steht das Bike mal hier, mal dort, können mehrere ESP32-Bridges als *eine* Bridge auftreten (`shared_identity:` mit gemeinsamer Bluetooth-Adresse und Bond-Schlüsseln). Das Bike verbindet sich dann mit der Bridge, die gerade in Reichweite ist - gekoppelt wird nur einmal. Ohne die Option wird nichts davon in die Firmware eingebaut. Anleitung: **[esphome/SHARED_IDENTITY.md](https://github.com/Xunil99/ha-bosch-ebike/blob/main/esphome/SHARED_IDENTITY.md)**
+**Mehrere Bridges für ein Bike (optional):** Steht das Bike mal hier, mal dort, können mehrere ESP32-Bridges als *eine* Bridge auftreten (`shared_identity:` mit gemeinsamer Bluetooth-Adresse und Bond-Schlüsseln). Das Bike verbindet sich dann mit der Bridge, die gerade in Reichweite ist - gekoppelt wird nur einmal. Mit `sync:` gleichen die Bridges neue Kopplungen und bewusst gelöschte Bonds selbst über das Netzwerk ab (verschlüsselt, ohne Neu-Flashen). Ohne die Option wird nichts davon in die Firmware eingebaut. Anleitung: **[esphome/SHARED_IDENTITY.md](https://github.com/Xunil99/ha-bosch-ebike/blob/main/esphome/SHARED_IDENTITY.md)**
 
 > **Verwandte Projekte:** Kein ESP32 zur Hand, aber ein Raspberry Pi? [ha-bosch-ebike-pibridge](https://github.com/possm/ha-bosch-ebike-pibridge) von [@possm](https://github.com/possm) ist eine Community-Portierung in Python (BlueZ + MQTT), die direkt auf dem Pi läuft, **zwei Bikes gleichzeitig** unterstützt und ein eigenes Web-Dashboard mitbringt.
 
@@ -1108,7 +1108,7 @@ In addition to the cloud integration, the [`esphome/`](https://github.com/Xunil9
 
 Full guide: **[esphome/README.md](https://github.com/Xunil99/ha-bosch-ebike/blob/main/esphome/README.md)**
 
-**Several bridges for one bike (optional):** if the bike is parked in different places, several ESP32 bridges can act as *one* bridge (`shared_identity:` with a shared Bluetooth address and bond keys). The bike then connects to whichever bridge is in range - you pair only once. Without the option none of this is compiled into the firmware. Guide: **[esphome/SHARED_IDENTITY.md](https://github.com/Xunil99/ha-bosch-ebike/blob/main/esphome/SHARED_IDENTITY.md)**
+**Several bridges for one bike (optional):** if the bike is parked in different places, several ESP32 bridges can act as *one* bridge (`shared_identity:` with a shared Bluetooth address and bond keys). The bike then connects to whichever bridge is in range - you pair only once. With `sync:` the bridges exchange new pairings and bonds you delete on purpose over the network by themselves (encrypted, no reflashing). Without the option none of this is compiled into the firmware. Guide: **[esphome/SHARED_IDENTITY.md](https://github.com/Xunil99/ha-bosch-ebike/blob/main/esphome/SHARED_IDENTITY.md)**
 
 > **Related projects:** No ESP32 on hand but a spare Raspberry Pi? [ha-bosch-ebike-pibridge](https://github.com/possm/ha-bosch-ebike-pibridge) by [@possm](https://github.com/possm) is a community Python port (BlueZ + MQTT) that runs straight on the Pi, handles **two bikes simultaneously** and ships its own web dashboard.
 

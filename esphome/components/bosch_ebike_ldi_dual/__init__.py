@@ -5,8 +5,9 @@ import re
 from esphome import core
 import esphome.codegen as cg
 import esphome.config_validation as cv
+from esphome.components import time as time_
 from esphome.components.esp32 import add_idf_sdkconfig_option
-from esphome.const import CONF_FRAMEWORK, CONF_ID
+from esphome.const import CONF_FRAMEWORK, CONF_ID, CONF_PORT, CONF_TIME_ID
 import esphome.final_validate as fv
 
 try:
@@ -25,7 +26,20 @@ _LOGGER = logging.getLogger(__name__)
 
 CODEOWNERS = ["@Xunil99"]
 DEPENDENCIES = ["esp32"]
-AUTO_LOAD = ["binary_sensor", "sensor"]
+
+
+def AUTO_LOAD(config=None):
+    """socket + network only for the optional bond sync (shared_identity: sync).
+
+    The sync runs on ESPHome's own socket layer. A call without a config (the
+    tools that list what a component may load) gets the full set.
+    """
+    load = ["binary_sensor", "sensor"]
+    if config is None or CONF_SYNC in (config.get(CONF_SHARED_IDENTITY) or {}):
+        load += ["socket", "network"]
+    return load
+
+
 MULTI_CONF = False
 
 bosch_ebike_ldi_dual_ns = cg.esphome_ns.namespace("bosch_ebike_ldi_dual")
@@ -35,6 +49,12 @@ CONF_DEVICE_NAME = "device_name"
 CONF_SHARED_IDENTITY = "shared_identity"
 CONF_BT_ADDRESS = "bt_address"
 CONF_BONDS = "bonds"
+CONF_SYNC = "sync"
+CONF_KEY = "key"
+CONF_PEERS = "peers"
+CONF_INTERVAL = "interval"
+DEFAULT_SYNC_PORT = 18600
+MAX_SYNC_PEERS = 8  # bond_sync_proto.h sizes nothing by this; it just keeps the YAML sane
 
 DEFAULT_MAX_BONDS = 3  # ESP-IDF's default for CONFIG_BT_NIMBLE_MAX_BONDS
 
@@ -107,11 +127,70 @@ def _bonds(value):
     return value
 
 
+_SYNC_KEY_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+# A DNS or mDNS name or an IPv4 literal; no IPv6 (the resolver behind it is
+# IPv4 only) and nothing that could be taken for a URL or a host:port pair.
+_SYNC_PEER_RE = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9._-]{0,251}[A-Za-z0-9])?$")
+
+
+def _sync_key(value):
+    value = cv.string_strict(value).strip()
+    # The value itself is never echoed: it is a secret.
+    if not _SYNC_KEY_RE.match(value):
+        raise cv.Invalid(
+            "sync key must be exactly 64 hex digits (an AES-256 key, the same on "
+            "all bridges); make one with: openssl rand -hex 32"
+        )
+    return value
+
+
+def _sync_peer(value):
+    value = cv.string_strict(value).strip()
+    if not _SYNC_PEER_RE.match(value):
+        raise cv.Invalid(
+            f"'{value}' is not an IPv4 address, DNS name or mDNS name (name.local)"
+        )
+    return value
+
+
+def _sync_peers(value):
+    peers = cv.All(cv.ensure_list(_sync_peer), cv.Length(min=1, max=MAX_SYNC_PEERS))(
+        value
+    )
+    if len({p.lower() for p in peers}) != len(peers):
+        raise cv.Invalid("sync peers contains the same entry twice")
+    return peers
+
+
+SYNC_SCHEMA = cv.Schema(
+    {
+        cv.Required(CONF_KEY): _sensitive(_sync_key),
+        cv.Required(CONF_PEERS): _sync_peers,
+        cv.Optional(CONF_PORT, default=DEFAULT_SYNC_PORT): cv.port,
+        # Without it, generations are plain counters (causal order only); with
+        # it they follow the wall clock (see SHARED_IDENTITY.md).
+        cv.Optional(CONF_TIME_ID): cv.use_id(time_.RealTimeClock),
+        cv.Optional(CONF_INTERVAL, default="60s"): cv.All(
+            cv.positive_time_period_milliseconds,
+            cv.Range(min=core.TimePeriod(seconds=5), max=core.TimePeriod(hours=1)),
+        ),
+    }
+)
+
+
 def _shared_identity(value):
     value = SHARED_IDENTITY_SCHEMA(value or {})
     if not value:
         _LOGGER.warning(
             "shared_identity is empty: it only makes the bridge log its Bluetooth address; set bt_address and/or bonds"
+        )
+    elif CONF_SYNC in value and CONF_BT_ADDRESS not in value:
+        # Syncing bonds between bridges only makes sense when they present the
+        # same Bluetooth address; with the chip's own address the bike would
+        # not accept the synced bonds anyway.
+        raise cv.Invalid(
+            "shared_identity: sync needs bt_address (all bridges must present "
+            "the same Bluetooth address)"
         )
     elif CONF_BONDS in value and CONF_BT_ADDRESS not in value:
         _LOGGER.warning(
@@ -125,12 +204,33 @@ SHARED_IDENTITY_SCHEMA = cv.Schema(
     {
         cv.Optional(CONF_BT_ADDRESS): _bt_address,
         cv.Optional(CONF_BONDS): _sensitive(_bonds),
+        cv.Optional(CONF_SYNC): SYNC_SCHEMA,
     }
 )
 
 
+def _sync_requirements(config):
+    """Version check, network and socket accounting for the optional bond sync."""
+    if CONF_SYNC not in config.get(CONF_SHARED_IDENTITY, {}):
+        return config
+    from esphome.components import network, socket
+
+    # First, so that an older ESPHome gets this message and not an AttributeError.
+    if not hasattr(network, "require_ipv4") or not hasattr(socket, "require_ipv4_resolve"):
+        raise cv.Invalid(
+            "shared_identity: sync needs ESPHome 2026.12 or newer (asynchronous "
+            "name lookup in the socket component)"
+        )
+    network.require_ipv4("bosch_ebike_ldi_dual: shared_identity: sync")(config)
+    socket.consume_sockets(1, "bosch_ebike_ldi_dual", socket.SocketType.UDP)(config)
+    return config
+
+
 def _final_validate(config):
     """Refuse more bonds than the bridge can store."""
+    full = fv.full_config.get()
+    if CONF_SYNC in config.get(CONF_SHARED_IDENTITY, {}) and "wifi" not in full and "ethernet" not in full:
+        raise cv.Invalid("shared_identity: sync needs wifi or ethernet")
     bonds = config.get(CONF_SHARED_IDENTITY, {}).get(CONF_BONDS)
     if bonds is None:
         return config
@@ -154,13 +254,16 @@ def _final_validate(config):
     return config
 
 
-CONFIG_SCHEMA = cv.Schema(
-    {
-        cv.GenerateID(): cv.declare_id(BoschEbikeLdiDual),
-        cv.Optional(CONF_DEVICE_NAME, default="HA eBike Bridge"): cv.string,
-        cv.Optional(CONF_SHARED_IDENTITY): _shared_identity,
-    }
-).extend(cv.COMPONENT_SCHEMA)
+CONFIG_SCHEMA = cv.All(
+    cv.Schema(
+        {
+            cv.GenerateID(): cv.declare_id(BoschEbikeLdiDual),
+            cv.Optional(CONF_DEVICE_NAME, default="HA eBike Bridge"): cv.string,
+            cv.Optional(CONF_SHARED_IDENTITY): _shared_identity,
+        }
+    ).extend(cv.COMPONENT_SCHEMA),
+    _sync_requirements,
+)
 
 FINAL_VALIDATE_SCHEMA = _final_validate
 
@@ -178,6 +281,21 @@ async def to_code(config):
             cg.add(var.set_shared_bt_address(*shared[CONF_BT_ADDRESS].parts))
         if CONF_BONDS in shared:
             cg.add(var.set_shared_bonds(shared[CONF_BONDS]))
+        if CONF_SYNC in shared:
+            from esphome.components import socket
+
+            sync = shared[CONF_SYNC]
+            cg.add_define("USE_BOSCH_EBIKE_LDI_DUAL_SYNC")
+            # Compiles ESPHome's asynchronous IPv4 lookup (name or literal).
+            socket.require_ipv4_resolve()
+            cg.add(var.set_sync_key(sync[CONF_KEY]))
+            for peer in sync[CONF_PEERS]:
+                cg.add(var.add_sync_peer(peer))
+            cg.add(var.set_sync_port(sync[CONF_PORT]))
+            cg.add(var.set_sync_interval_ms(sync[CONF_INTERVAL].total_milliseconds))
+            if CONF_TIME_ID in sync:
+                cg.add_define("USE_BOSCH_EBIKE_LDI_DUAL_SYNC_TIME")
+                cg.add(var.set_sync_time(await cg.get_variable(sync[CONF_TIME_ID])))
         # The bonds have to survive a reboot, else a later re-pairing on this
         # bridge is lost and the configured bonds come back. The single-bike
         # component always sets this; here every example YAML does.

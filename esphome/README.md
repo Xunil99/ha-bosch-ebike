@@ -63,7 +63,8 @@ Assistant.
 
 If the bike is parked in different places, you can run one bridge at each
 spot and let them share one Bluetooth address and one set of bond keys, so the
-bike connects to whichever is in range. See **[SHARED_IDENTITY.md](SHARED_IDENTITY.md)**.
+bike connects to whichever is in range, and optionally sync new bonds between
+the bridges by themselves. See **[SHARED_IDENTITY.md](SHARED_IDENTITY.md)**.
 
 ### Prerequisites
 
@@ -193,7 +194,7 @@ history and the live BLE data when the bike is at home.
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | `ebike connected` never goes on | Out of range, or eBike firmware < v19 | Move bridge closer; verify firmware version in Flow App |
-| Pairing fails (encryption status ≠ 0 in log) | Stale bond on the bridge or in the eBike | Press the **eBike Clear Bonding** button in HA, remove the accessory in Flow App, repeat the pairing flow |
+| Pairing fails (encryption status ≠ 0 in log, or the bike connects and drops every few seconds) | Stale bond on the bridge or in the eBike | Press the **eBike Clear Bonding** button in HA, remove the accessory in Flow App, repeat the pairing flow. With `sync:` ([shared identity](SHARED_IDENTITY.md)) the button clears the bonds on **all** bridges, not only on this one |
 | Battery SoC / Speed stay "Unknown" after first connect | Bike firmware regression - initial read returned empty | Disconnect / reconnect (toggle bike power); upgrade to v0.3 of this component if you are on an older snapshot |
 | `Advertising started` never appears in the log | NimBLE init failed | Re-flash via USB; check that no other BT-using components (`esp32_ble_tracker`, `bluetooth_proxy`) are in the YAML |
 | Compile error `undefined reference to ble_gattc_*` | `CONFIG_BT_NIMBLE_ROLE_CENTRAL: y` missing | Make sure you copied the example YAML verbatim |
@@ -390,7 +391,7 @@ Cloud plus die Live-BLE-Daten, sobald das Bike zu Hause ist.
 | Symptom | Wahrscheinliche Ursache | Lösung |
 |---|---|---|
 | `ebike connected` wird nie aktiv | Außer Reichweite oder Bike-Firmware < v19 | Bridge näher stellen; Firmware in der Flow App prüfen |
-| Pairing schlägt fehl (Encryption status ≠ 0 im Log) | Alter Bond auf Bridge oder Bike | In HA den Button **„eBike Clear Bonding"** drücken, in der Flow App das Zubehör entfernen, Pairing neu durchlaufen |
+| Pairing schlägt fehl (Encryption status ≠ 0 im Log, oder das Bike verbindet und trennt sich alle paar Sekunden) | Alter Bond auf Bridge oder Bike | In HA den Button **„eBike Clear Bonding"** drücken, in der Flow App das Zubehör entfernen, Pairing neu durchlaufen. Mit `sync:` ([gemeinsame Identität](SHARED_IDENTITY.md)) löscht der Button die Bonds auf **allen** Bridges, nicht nur auf dieser |
 | Akku-SoC / Speed bleiben „Unbekannt" nach erstem Connect | Bike-Firmware-Eigenheit - initialer Read kam leer zurück | Bike aus / einschalten; sicherstellen, dass v0.3 (oder neuer) der Komponente läuft |
 | `Advertising started` taucht im Log nie auf | NimBLE-Init fehlgeschlagen | Per USB neu flashen; sicherstellen, dass keine anderen BT-Komponenten (`esp32_ble_tracker`, `bluetooth_proxy`) in der YAML stehen |
 | Compile-Fehler `undefined reference to ble_gattc_*` | `CONFIG_BT_NIMBLE_ROLE_CENTRAL: y` fehlt | Prüfen, ob die Beispiel-YAML 1:1 übernommen wurde |

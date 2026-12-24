@@ -182,6 +182,11 @@ bosch_ebike_ldi:
   # shared_identity:
   #   bt_address: "0A:EB:1C:00:00:01"   # pick the address of your first bridge (see its log)
   #   bonds: !secret ebike_shared_bonds
+  #   sync:                              # optional: bridges share new bonds themselves
+  #     key: !secret ebike_sync_key      # 64 hex digits (openssl rand -hex 32), same on all bridges
+  #     peers:                           # the OTHER bridges: IPv4, DNS name or name.local
+  #       - ebike-bridge-2.local
+  #     time_id: sntp_time               # optional: generations follow the wall clock (needs a time: component)
 
 # Charge-time estimate: while charging, measure the charging rate (%/min) from
 # the rising SoC and extrapolate the remaining time to 80 % and to 100 %. Two
@@ -344,6 +349,8 @@ button:
     on_press:
       then:
         - lambda: 'id(ebike_bridge).start_pairing();'
+  # With shared_identity: sync, clearing the bonds is passed on: it clears them on
+  # ALL synced bridges, not just this one.
   - platform: template
     name: "eBike Clear Bonding"
     on_press:
