@@ -10,6 +10,9 @@
 #include <string>
 #include <cstdint>
 #include <cstring>
+#ifdef USE_BOSCH_EBIKE_LDI_DUAL_SHARED_IDENTITY
+#include <vector>
+#endif
 
 namespace esphome {
 namespace bosch_ebike_ldi_dual {
@@ -216,8 +219,43 @@ class BoschEbikeLdiDual : public Component {
   void set_advertising_enabled(bool enabled);
   bool advertising_enabled();
 
+  // ---- Shared identity (several bridges acting as one accessory) ----
+  // Compiled in only with a `shared_identity:` block (USE_BOSCH_EBIKE_LDI_DUAL_SHARED_IDENTITY);
+  // without the block this is all absent, so the binary equals one built without
+  // the feature.
+#ifdef USE_BOSCH_EBIKE_LDI_DUAL_SHARED_IDENTITY
+  // Set from codegen. The address is in display order (first octet as written
+  // in YAML), the form esp_iface_mac_addr_set() takes.
+  void set_shared_bt_address(uint8_t a0, uint8_t a1, uint8_t a2, uint8_t a3, uint8_t a4, uint8_t a5) {
+    const uint8_t mac[6] = {a0, a1, a2, a3, a4, a5};
+    std::memcpy(this->shared_bt_address_, mac, 6);
+    this->has_shared_bt_address_ = true;
+  }
+  // Points at a string literal from the generated code, so no copy is made.
+  void set_shared_bonds(const char *bonds) { this->shared_bonds_ = bonds; }
+  // Log all bonds as one "SHARED_BONDS: v1;..." line (contains key material!).
+  // Meant for a template button, like clear_bonding().
+  void export_bonds();
+#else
+  // A lambda on an export button may call this even when the build has no
+  // `shared_identity:`: it compiles, does nothing and says why.
+  void export_bonds() {
+    ESP_LOGW("bosch_ebike_ldi_dual", "export_bonds() needs a shared_identity: block in the YAML");
+  }
+#endif
+
  protected:
   std::string device_name_{"HA eBike Bridge"};
+
+#ifdef USE_BOSCH_EBIKE_LDI_DUAL_SHARED_IDENTITY
+  bool has_shared_bt_address_{false};
+  uint8_t shared_bt_address_[6]{0, 0, 0, 0, 0, 0};
+  const char *shared_bonds_{nullptr};
+  // FNV-1 hash of the bonds string imported on the last boot (see the import).
+  ESPPreferenceObject bonds_hash_pref_;
+  // Writes the configured bonds into the NimBLE store; runs from setup().
+  void import_shared_bonds_();
+#endif
 
   // ---- Per-slot connection + data state -------------------------------------
   // Two BLE peers, two LiveData snapshots, two sets of publish plumbing. There

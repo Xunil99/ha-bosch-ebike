@@ -59,6 +59,12 @@ ESP itself (no VPN app on the phone needed), and MQTT. See
 MQTT instead of the native API, which changes your entity ids in Home
 Assistant.
 
+### Several bridges for one bike (shared identity)
+
+If the bike is parked in different places, you can run one bridge at each
+spot and let them share one Bluetooth address and one set of bond keys, so the
+bike connects to whichever is in range. See **[SHARED_IDENTITY.md](SHARED_IDENTITY.md)**.
+
 ### Prerequisites
 
 - **eBike**: Bosch smart system with control unit firmware **v19 or newer**.

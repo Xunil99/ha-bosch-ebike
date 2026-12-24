@@ -116,6 +116,11 @@ external_components:
 bosch_ebike_ldi_dual:
   id: ebike_dual_bridge
   device_name: "HA eBike Dual Bridge"
+  # Optional (opt-in): several bridges acting as one accessory for the bikes, see
+  # esphome/SHARED_IDENTITY.md. Left out of the factory build on purpose.
+  # shared_identity:
+  #   bt_address: "0A:EB:1C:00:00:01"   # pick the address of your first bridge (see its log)
+  #   bonds: !secret ebike_shared_bonds
 
 # Charge-time estimate (per bike): while charging, measure the charging rate
 # (%/min) from the rising SoC and extrapolate the remaining time to 80 % and to
@@ -418,3 +423,13 @@ button:
     on_press:
       then:
         - lambda: 'id(ebike_dual_bridge).clear_bonding(1);'
+  # Shared identity: logs all bonds as one "SHARED_BONDS: v1;..." line. The line
+  # contains the bond keys in clear text: put `auth:` on web_server, set
+  # `log_topic: null` under mqtt, and remove the button after the export (see
+  # SHARED_IDENTITY.md). Needs `logger: tx_buffer_size: 1024` so the line is not
+  # cut off.
+  # - platform: template
+  #   name: "Export Bonding"
+  #   on_press:
+  #     then:
+  #       - lambda: 'id(ebike_dual_bridge).export_bonds();'
