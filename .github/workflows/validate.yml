@@ -40,9 +40,16 @@ jobs:
         with:
           python-version: "3.13"
 
-      # The suite under tests/ is deliberately dependency-free: every file is
-      # a plain script that imports the module under test via importlib and
-      # asserts, so there is nothing to install and no test runner needed.
+      # The one package the suite uses: the bond sync host test cross-checks
+      # its wire format (AES-256-GCM) against Python's `cryptography` and
+      # skips that part without it. Wheels only, nothing is built here.
+      - name: Install cryptography (bond sync cross-check)
+        run: |
+          python3 -m pip install --disable-pip-version-check --only-binary :all: cryptography
+
+      # Apart from that the suite under tests/ is deliberately dependency-free:
+      # every file is a plain script that imports the module under test via
+      # importlib and asserts, so no test runner is needed.
       # It only covers the pure helper modules (no Home Assistant imports).
       - name: Python tests
         run: |
