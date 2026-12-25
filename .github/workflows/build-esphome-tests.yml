@@ -1,0 +1,44 @@
+name: Build ESPHome compile tests
+
+# The factory files leave optional parts of the bridge components out
+# (`shared_identity:`), so the firmware build never compiles that code. The
+# YAML files under tests/esphome/ switch those options on with made up values.
+# This workflow only compiles them: nothing is flashed, uploaded or released.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'esphome/components/**'
+      - 'tests/esphome/**'
+      - '.github/workflows/build-esphome-tests.yml'
+  pull_request:
+    paths:
+      - 'esphome/components/**'
+      - 'tests/esphome/**'
+      - '.github/workflows/build-esphome-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    name: Compile ${{ matrix.yaml }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        yaml:
+          - tests/esphome/shared-identity.yaml
+          - tests/esphome/shared-identity-dual.yaml
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Compile
+        uses: esphome/build-action@v7
+        with:
+          yaml-file: ${{ matrix.yaml }}
+          version: latest
