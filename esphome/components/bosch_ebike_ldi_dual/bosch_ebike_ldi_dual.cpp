@@ -220,7 +220,13 @@ static constexpr uint32_t ADV_RETRY_INTERVAL_MS = 5000;  // 5 s
 // lag so a real reconnect has time to become visible and take
 // connected_count to 2 (clearing the suspicion, see below) before this
 // elapses.
-static constexpr uint32_t GHOST_GRACE_MS = 3000;  // 3 s
+//
+// 3 s was still too short with a weak signal, where that lag reaches 7 s and
+// more: a log caught the terminate 0.3 s before a bike's CONNECT with
+// status=0, and the bridge dropped that bike 0.8 s later (#114). Waiting costs
+// little: there is no clear evidence that the terminate ends a real ghost
+// early, the long ones lasted about 40 s despite it.
+static constexpr uint32_t GHOST_GRACE_MS = 15000;  // 15 s
 
 static bool pairing_window_open() {
   return g_pairing_until_ms_dual != 0 && (int32_t) (g_pairing_until_ms_dual - millis()) > 0;
@@ -1346,9 +1352,10 @@ void BoschEbikeLdiDual::loop() {
     // slots is actually connected, the controller's OTHER connection
     // context must be the ghost - PROVIDED that state has held for
     // GHOST_GRACE_MS, since a genuinely healthy reconnect looks identical
-    // for the first ~0.6-1.7s (the controller allocates it before this
-    // bridge's own CONNECT/ENC_CHANGE handling ever sees it either - same
-    // lag, same ambiguity). ghost_suspected_since_ms resets the instant
+    // for the first ~0.6-1.7s, 7s and more with a weak signal (the
+    // controller allocates it before this bridge's own CONNECT/ENC_CHANGE
+    // handling ever sees it either - same lag, same ambiguity).
+    // ghost_suspected_since_ms resets the instant
     // that ambiguity resolves either way: connected_count leaving 1 means
     // the suspect turned out to be a real second bike now fully connected;
     // advertising no longer failing with ENOMEM means whatever the
@@ -1364,9 +1371,12 @@ void BoschEbikeLdiDual::loop() {
     // rc=2/EALREADY repeatedly with no observable effect on a confirmed
     // ghost - consistent with the host having accepted the disconnect
     // request but the controller never completing it) - kept anyway since
-    // it is harmless and the logged rc is itself the ongoing diagnostic.
+    // the logged rc is itself the ongoing diagnostic. It is harmless only
+    // after a long enough grace period, see GHOST_GRACE_MS.
     static uint32_t ghost_suspected_since_ms = 0;
-    if (connected_count != 1) {
+    // Advertising again: whatever held the context is gone, the next link gets
+    // the full grace period.
+    if (connected_count != 1 || ble_gap_adv_active()) {
       ghost_suspected_since_ms = 0;
     }
     static uint32_t last_adv_retry_ms = 0;
