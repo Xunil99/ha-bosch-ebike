@@ -806,8 +806,8 @@ export again (see "Re-pairing and revoking").
   a hardware test (two two-bike bridges, two bikes) the bikes reconnected each
   time without pairing again. Expect a short detour if the bridge already serves
   the other bike: the two-bike component drops a second bike whose connection
-  setup makes no progress for 4 seconds, and the bike then tries again, there or
-  at the other bridge.
+  setup makes no progress for 4 seconds (8 seconds before the link is encrypted),
+  and the bike then tries again, there or at the other bridge.
 - **A bridge with a shared address can no longer be a `bluetooth_proxy`**, as
   before for this component: it owns the Bluetooth radio.
 - **Choose the address carefully.** Each ESP32 has its own factory address; the

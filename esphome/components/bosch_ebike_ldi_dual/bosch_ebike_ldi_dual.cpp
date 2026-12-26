@@ -191,6 +191,12 @@ static constexpr uint32_t SETUP_STALL_TIMEOUT_MS = 6000;  // 6 s
 // same time.
 static constexpr uint32_t SETUP_STALL_CONTENDED_MS = 4000;  // 4 s
 
+// Before the link is encrypted no step is noted, and a first pairing can take
+// longer than the reconnect of a bonded bike. How long with a weak signal is
+// not known, so this phase gets the 8 s that applied to a single bike before,
+// now also while the other bike is connected.
+static constexpr uint32_t SETUP_ENCRYPTION_TIMEOUT_MS = 8000;  // 8 s
+
 // Upper limit for the whole chain, however steadily it moves, including the
 // time spent waiting for the other slot's chain.
 static constexpr uint32_t SETUP_TOTAL_TIMEOUT_MS = 20000;  // 20 s
@@ -811,8 +817,9 @@ static int gap_event_handler(struct ble_gap_event *event, void *arg) {
           }
         }
         g_instance_dual->peer(slot).conn_handle = handle;
-        g_instance_dual->peer(slot).encrypted = true;
+        // The time first: loop() applies a shorter limit once this is encrypted.
         g_instance_dual->peer(slot).setup_progress_ms = millis();
+        g_instance_dual->peer(slot).encrypted = true;
         // Workaround for LDI-001/003: initiate MTU ourselves. try_start_
         // discovery() defers this if the OTHER slot's own chain is still in
         // flight (issue #79) - loop() retries it on a later tick either way.
@@ -1287,12 +1294,16 @@ void BoschEbikeLdiDual::loop() {
       const bool deferred = peer.encrypted && !peer.discovery_started && other.discovery_started &&
                             other.discovery_deadline_ms != 0;
       if (deferred) peer.setup_progress_ms = millis();
+      // Read before setup_progress_ms: the host task notes the time first and
+      // sets encrypted after it.
+      const uint32_t stall_limit_ms = !peer.encrypted ? SETUP_ENCRYPTION_TIMEOUT_MS
+                                      : contended     ? SETUP_STALL_CONTENDED_MS
+                                                      : SETUP_STALL_TIMEOUT_MS;
       const bool total_timeout = (int32_t) (peer.discovery_deadline_ms - millis()) <= 0;
       // Signed difference: the host task may note a step just after millis()
       // was read here.
       const int32_t idle_ms = (int32_t) (millis() - peer.setup_progress_ms);
-      const bool stalled =
-          idle_ms >= (int32_t) (contended ? SETUP_STALL_CONTENDED_MS : SETUP_STALL_TIMEOUT_MS);
+      const bool stalled = idle_ms >= (int32_t) stall_limit_ms;
       if (total_timeout || stalled) {
         ESP_LOGW(TAG, "Slot %d (eBike %d) setup %s (last step %d ms ago%s) - forcing reconnect", s, s + 1,
                  stalled ? "stalled" : "took too long", (int) idle_ms,
