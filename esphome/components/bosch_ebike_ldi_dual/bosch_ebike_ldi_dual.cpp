@@ -170,32 +170,30 @@ static bool g_adv_enabled_dual = true;
 // 2nd boot once the NVS store is populated (Issue #41).
 static bool g_ble_synced_dual = false;
 
-// Ceiling on the whole connect -> encrypt -> discover -> live-data chain for
-// one slot, including any time spent deferred waiting for the other slot's
-// own chain to clear (issue #61 / #79). No single step in that chain has its
-// own timeout, so without this a stall - most likely from both bikes' setup
-// racing for the single radio at once - would otherwise sit "connected"
-// forever with no live data, or only get noticed once NimBLE's own, much
-// coarser link layer supervision timeout eventually tears it down. Generous
-// relative to how long a healthy, uncontended sequence normally takes (well
-// under a second), so a merely slow but working exchange is never killed.
-static constexpr uint32_t DISCOVERY_TIMEOUT_MS = 8000;  // 8 s
+// Limits for the connect -> encrypt -> discover -> live-data chain of one slot
+// (issues #61, #79, #114). No step in that chain has a timeout of its own that
+// is short enough to help (NimBLE's ATT timeout is 30 s), so without a limit a
+// stalled setup would sit "connected" with no live data.
+//
+// What counts is the time since the last completed step (ConnectionContext::
+// setup_progress_ms), not since the connect. A slow setup is not a stalled one:
+// with a weak signal a chain that worked took 8.1 s with a gap of 3.25 s, and
+// another one completed a step after a gap of 5.2 s (#114).
+static constexpr uint32_t SETUP_STALL_TIMEOUT_MS = 6000;  // 6 s
 
-// Tighter cutoff for one specific, well-evidenced case (issue #79, round 6):
-// this slot's discovery has not finished AND the other slot is already
-// connected. Across eight tester runs, a discovery stall in that situation
-// has never once recovered on its own - it always eventually dies to the
-// bike's own ~4s supervision timeout regardless (both bikes negotiate
-// identical connection parameters here, a plausible reason two links'
-// connection events collide and stay collided rather than drifting apart -
-// see the round 6 tester log). Waiting out DISCOVERY_TIMEOUT_MS, let alone
-// the link layer's own timeout, is pure waste in that specific situation:
-// force it now and let a fresh reconnect roll new anchor timing sooner
-// instead - every successful recovery so far has come from exactly that.
-// Comfortably longer than every observed healthy, uncontended discovery
-// (well under 2.5s in every log so far) so a genuinely-just-slow exchange
-// on an otherwise idle radio is not the thing this targets.
-static constexpr uint32_t CONTENDED_DISCOVERY_TIMEOUT_MS = 2500;  // 2.5 s
+// The same while the other bike is connected (issue #79, round 6): that bike
+// shares the radio, and a fresh reconnect has better chances than a dead link.
+// From round 6 on this was 2.5 s since the connect, which is less than many
+// healthy setups need: it cut 19 of 20 connections of a second bike, 12 of
+// them while the chain was moving, with gaps of up to 2.7 s between two steps
+// - possibly more, the cutoff itself hid longer ones (#114). A link that is
+// really dead ends with the bike's own supervision timeout (4 s) at about the
+// same time.
+static constexpr uint32_t SETUP_STALL_CONTENDED_MS = 4000;  // 4 s
+
+// Upper limit for the whole chain, however steadily it moves, including the
+// time spent waiting for the other slot's chain.
+static constexpr uint32_t SETUP_TOTAL_TIMEOUT_MS = 20000;  // 20 s
 
 // How often loop() retries start_advertising() as a self-healing safety net
 // while a slot is free (issue #79, round 3). A round 2 tester log showed
@@ -808,6 +806,7 @@ static int gap_event_handler(struct ble_gap_event *event, void *arg) {
         }
         g_instance_dual->peer(slot).conn_handle = handle;
         g_instance_dual->peer(slot).encrypted = true;
+        g_instance_dual->peer(slot).setup_progress_ms = millis();
         // Workaround for LDI-001/003: initiate MTU ourselves. try_start_
         // discovery() defers this if the OTHER slot's own chain is still in
         // flight (issue #79) - loop() retries it on a later tick either way.
@@ -939,6 +938,12 @@ static int gap_event_handler(struct ble_gap_event *event, void *arg) {
 }
 
 // ---- GATT discovery callbacks ----------------------------------------------
+// One step of the setup chain completed (see SETUP_STALL_TIMEOUT_MS).
+static void note_setup_progress(uint16_t conn_handle) {
+  int slot = g_instance_dual ? g_instance_dual->slot_for_conn(conn_handle) : -1;
+  if (slot >= 0) g_instance_dual->peer(slot).setup_progress_ms = millis();
+}
+
 static int on_mtu_exchange(uint16_t conn_handle, const struct ble_gatt_error *error,
                            uint16_t mtu, void *arg) {
   if (error != nullptr && error->status != 0) {
@@ -946,6 +951,7 @@ static int on_mtu_exchange(uint16_t conn_handle, const struct ble_gatt_error *er
     return 0;
   }
   ESP_LOGI(TAG, "MTU exchange complete mtu=%u – starting service discovery", mtu);
+  note_setup_progress(conn_handle);
 
   ble_uuid128_t svc_uuid;
   svc_uuid.u.type = BLE_UUID_TYPE_128;
@@ -971,6 +977,7 @@ static int on_disc_svc(uint16_t conn_handle, const struct ble_gatt_error *error,
       ESP_LOGE(TAG, "Service eb20 NOT found on peer (slot %d). Is the eBike v19+?", slot);
       return 0;
     }
+    peer.setup_progress_ms = millis();
     // Service found – discover its characteristics.
     ble_uuid128_t chr_uuid;
     chr_uuid.u.type = BLE_UUID_TYPE_128;
@@ -987,6 +994,7 @@ static int on_disc_svc(uint16_t conn_handle, const struct ble_gatt_error *error,
     return 0;
   }
   if (svc != nullptr) {
+    peer.setup_progress_ms = millis();
     peer.live_svc_start_handle = svc->start_handle;
     peer.live_svc_end_handle = svc->end_handle;
     ESP_LOGI(TAG, "Service eb20 found (slot %d), handles 0x%04x-0x%04x",
@@ -1009,6 +1017,7 @@ static int on_disc_chr(uint16_t conn_handle, const struct ble_gatt_error *error,
       ESP_LOGE(TAG, "Characteristic eb21 NOT found on peer (slot %d).", slot);
       return 0;
     }
+    peer.setup_progress_ms = millis();
     // Find the CCCD via descriptor discovery.
     int rc = ble_gattc_disc_all_dscs(conn_handle,
                                      peer.live_chr_val_handle,
@@ -1022,6 +1031,7 @@ static int on_disc_chr(uint16_t conn_handle, const struct ble_gatt_error *error,
     return 0;
   }
   if (chr != nullptr) {
+    peer.setup_progress_ms = millis();
     peer.live_chr_val_handle = chr->val_handle;
     peer.live_chr_end_handle = peer.live_svc_end_handle;
     ESP_LOGI(TAG, "Char eb21 found (slot %d) val_handle=0x%04x props=0x%02x",
@@ -1043,6 +1053,7 @@ static int on_disc_dsc(uint16_t conn_handle, const struct ble_gatt_error *error,
   if (dsc != nullptr && dsc->uuid.u.type == BLE_UUID_TYPE_16 &&
       dsc->uuid.u16.value == 0x2902) {
     ESP_LOGI(TAG, "CCCD at handle 0x%04x – enabling notifications", dsc->handle);
+    note_setup_progress(conn_handle);
     uint8_t value[2] = {0x01, 0x00};  // notifications
     int rc = ble_gattc_write_flat(conn_handle, dsc->handle, value, sizeof(value),
                                   on_cccd_write, nullptr);
@@ -1058,6 +1069,7 @@ static int on_cccd_write(uint16_t conn_handle, const struct ble_gatt_error *erro
     return 0;
   }
   ESP_LOGI(TAG, "CCCD written – issuing initial read for full snapshot");
+  note_setup_progress(conn_handle);
 
   int slot = g_instance_dual ? g_instance_dual->slot_for_conn(conn_handle) : -1;
   if (slot < 0) {
@@ -1248,17 +1260,11 @@ void BoschEbikeLdiDual::loop() {
   // change()'s settle_hold is what actually keeps a second bike from
   // connecting this early now (issue #79, round 2) - though not at boot,
   // when both bikes can connect off the very first advertisement before
-  // either slot exists yet to hold anything back (round 6). A slot whose
-  // overall connect -> live-data deadline has elapsed, OR (much sooner)
-  // whose discovery is stalled while the other slot is already connected
-  // (round 6's CONTENDED_DISCOVERY_TIMEOUT_MS - that specific situation has
-  // never once self-recovered in eight tester runs), gets force-
-  // disconnected: the DISCONNECT handler's own re-advertising then gives it
-  // a clean retry with freshly rolled connection timing. The full-deadline
-  // path mainly still covers #61's original failure (a stall with no
-  // contention to speak of) - real two-bike logs showed the link layer's
-  // own supervision timeout, when contention is what's actually going on,
-  // beats DISCOVERY_TIMEOUT_MS to it by several seconds regardless.
+  // either slot exists yet to hold anything back (round 6). A slot whose setup
+  // stalls or exceeds its upper limit (see SETUP_STALL_TIMEOUT_MS and the
+  // constants below it) gets force-disconnected: the DISCONNECT handler's own
+  // re-advertising then gives it a clean retry with freshly rolled connection
+  // timing.
   for (int s = 0; s < NUM_SLOTS; s++) {
     ConnectionContext &peer = this->peer_[s];
     if (peer.conn_handle == CONN_HANDLE_NONE) continue;
@@ -1268,20 +1274,23 @@ void BoschEbikeLdiDual::loop() {
     }
 
     if (peer.discovery_deadline_ms != 0) {
-      bool full_timeout = (int32_t) (peer.discovery_deadline_ms - millis()) <= 0;
-      // Contended cutoff (issue #79, round 6) - see
-      // CONTENDED_DISCOVERY_TIMEOUT_MS. discovery_deadline_ms was armed as
-      // connect-time + DISCOVERY_TIMEOUT_MS, so subtracting that back out
-      // recovers the original connect time exactly, no separate field
-      // needed just to measure "how long has this slot been trying".
       const ConnectionContext &other = this->peer_[s == 0 ? 1 : 0];
-      uint32_t connected_at_ms = peer.discovery_deadline_ms - DISCOVERY_TIMEOUT_MS;
-      bool contended_cutoff =
-          other.conn_handle != CONN_HANDLE_NONE &&
-          (int32_t) (millis() - connected_at_ms) >= (int32_t) CONTENDED_DISCOVERY_TIMEOUT_MS;
-      if (full_timeout || contended_cutoff) {
-        ESP_LOGW(TAG, "Slot %d (eBike %d) setup stalled%s - forcing reconnect",
-                 s, s + 1, contended_cutoff && !full_timeout ? " (contended cutoff)" : "");
+      const bool contended = other.conn_handle != CONN_HANDLE_NONE;
+      // Waiting for the other slot's chain (see try_start_discovery()) is not a
+      // stall, only the total limit applies to it.
+      const bool deferred = peer.encrypted && !peer.discovery_started && other.discovery_started &&
+                            other.discovery_deadline_ms != 0;
+      if (deferred) peer.setup_progress_ms = millis();
+      const bool total_timeout = (int32_t) (peer.discovery_deadline_ms - millis()) <= 0;
+      // Signed difference: the host task may note a step just after millis()
+      // was read here.
+      const int32_t idle_ms = (int32_t) (millis() - peer.setup_progress_ms);
+      const bool stalled =
+          idle_ms >= (int32_t) (contended ? SETUP_STALL_CONTENDED_MS : SETUP_STALL_TIMEOUT_MS);
+      if (total_timeout || stalled) {
+        ESP_LOGW(TAG, "Slot %d (eBike %d) setup %s (last step %d ms ago%s) - forcing reconnect", s, s + 1,
+                 stalled ? "stalled" : "took too long", (int) idle_ms,
+                 contended ? ", other bike connected" : "");
         peer.discovery_deadline_ms = 0;  // don't refire while terminate() is pending
         // Round 7: log the rc here too (previously silent) - a tester's
         // log showed this specific call return 0 while the connection was
@@ -1497,7 +1506,8 @@ void BoschEbikeLdiDual::on_connect_state_change(int slot, bool connected) {
     // pairing itself (before ENC_CHANGE ever fires) would otherwise never
     // be noticed either. Called exactly once per fresh connection instance,
     // from whichever of GAP CONNECT / ENC_CHANGE resolves this slot first.
-    this->peer_[slot].discovery_deadline_ms = millis() + DISCOVERY_TIMEOUT_MS;
+    this->peer_[slot].setup_progress_ms = millis();
+    this->peer_[slot].discovery_deadline_ms = this->peer_[slot].setup_progress_ms + SETUP_TOTAL_TIMEOUT_MS;
 
     // Advertising decision (issue #79, round 2 - see the long comment on
     // ConnectionContext in the header for the log evidence behind this).
@@ -1547,6 +1557,10 @@ void BoschEbikeLdiDual::try_start_discovery(int slot) {
   if (rc != 0) {
     ESP_LOGE(TAG, "exchange_mtu start failed: %d (slot %d)", rc, slot);
     peer.discovery_started = false;  // let loop() retry on a later tick
+  } else {
+    // Waiting for the other slot's chain was not a stall. Only on success: a
+    // request that keeps failing must still run into the cutoff.
+    peer.setup_progress_ms = millis();
   }
 }
 

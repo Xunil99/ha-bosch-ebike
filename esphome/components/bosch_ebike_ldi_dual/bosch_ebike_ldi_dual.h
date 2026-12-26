@@ -55,7 +55,7 @@ struct ConnectionContext {
   // NOT GATT contention: an idle connection that had done zero GATT work,
   // held back by discovery_started deferring below, still got torn down by
   // the link layer's own supervision timeout (reason 0x08) 4-5s after ITS
-  // OWN connect - well before this struct's discovery_deadline_ms (8s) can
+  // OWN connect - well before this struct's discovery_deadline_ms can
   // fire, and the SAME failure a single, uncontended link never sees. The
   // real cause is the classic ESP32's single radio not reliably servicing
   // TWO connections' periodic connection events while both are still
@@ -71,7 +71,7 @@ struct ConnectionContext {
   // is mid-chain, to avoid asking the radio to run two fresh multi-step GATT
   // procedures at once).
   bool discovery_started{false};
-  // discovery_deadline_ms: armed (millis() + DISCOVERY_TIMEOUT_MS) the
+  // discovery_deadline_ms: armed (millis() + SETUP_TOTAL_TIMEOUT_MS) the
   // moment this slot connects, covering the whole connect -> encrypt ->
   // discovery -> live-data chain including any time spent deferred waiting
   // for the other slot. Cleared (0) only by on_discovery_complete() - NOT
@@ -81,6 +81,11 @@ struct ConnectionContext {
   // attempt. 0 means "not armed". Also doubles as the upper bound on how
   // long settle_hold below may withhold advertising for.
   uint32_t discovery_deadline_ms{0};
+  // millis() of the connect or of the last setup step that completed since
+  // (encryption, MTU request sent, MTU, service and characteristic found and
+  // their discovery finished, CCCD found, CCCD written). Tells a slow setup from a stalled one, see
+  // SETUP_STALL_TIMEOUT_MS.
+  uint32_t setup_progress_ms{0};
   // True while this slot is the only one connected and has not yet reached
   // live data: re-advertising for a second, not-yet-connected bike is
   // withheld until this clears or the slot disconnects (organically via
