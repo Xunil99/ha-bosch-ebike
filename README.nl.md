@@ -196,6 +196,10 @@ Zonder geactiveerde vrijgave antwoordt de API met **403 Forbidden** en verschijn
 2. Activeer daar de **schakelaar (toggle)** voor de in stap 1 aangemaakte client - de vrijgave geldt **per fiets**. Bij een actieve vrijgave verandert de weergave in **"Service deaktivieren"**.
 3. Herlaad in Home Assistant de **Bosch eBike** integratie (**⋮ → Herladen**). Daarna zijn **alle entiteiten** aanwezig.
 
+> **eBike System 2 (BES2):** met een eBike Connect-account leidt de weg via "Mijn eBike → eBike Manager" vaak niet naar de Data Act-pagina. Gebruik in plaats daarvan deze directe link: [flow.bosch-ebike.com/login?returnTo=%2Fdata-act&kc_idp_hint=ebike-connect](https://flow.bosch-ebike.com/login?returnTo=%2Fdata-act&kc_idp_hint=ebike-connect). Activeer daar de schakelaar voor de client uit stap 1. Zonder vrijgave antwoordt Bosch bij BES2 meestal niet met 403, maar met een lege fietslijst; Home Assistant toont dan onder **Instellingen → Systeem → Reparaties** de melding **„Bosch vermeldt geen fiets voor …”**.
+
+> **Meerdere geregistreerde apps:** elke app (Client-ID) die je in het Data Act-portaal registreert, heeft een eigen schakelaar. Gebruik je naast Home Assistant een tweede app met een eigen Client-ID, zet de vrijgave dan voor beide aan. Werkt de ene app wel en Home Assistant niet, dan ontbreekt meestal alleen de schakelaar voor de client van Home Assistant.
+
 > Krijg je direct na het activeren nog een 403 of ontbreken er entiteiten: wacht een paar minuten (de vrijgave wordt serverzijdig doorgevoerd) en herlaad opnieuw.
 
 #### Stap 6: kaartweergave instellen (optioneel)

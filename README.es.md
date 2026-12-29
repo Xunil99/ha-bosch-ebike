@@ -196,6 +196,10 @@ Sin la compartición activada, la API responde con **403 Forbidden** y no aparec
 2. Activa allí el **interruptor (toggle)** para el cliente creado en el paso 1 - la compartición se aplica **por bicicleta**. Cuando la compartición está activa, la indicación cambia a **"Service deaktivieren"**.
 3. En Home Assistant, recarga la integración **Bosch eBike** (**⋮ → Recargar**). Después aparecen todas las **entidades**.
 
+> **eBike System 2 (BES2):** con una cuenta de eBike Connect, el camino por «Mi eBike → eBike Manager» a menudo no lleva a la página de Data Act. Usa en su lugar este enlace directo: [flow.bosch-ebike.com/login?returnTo=%2Fdata-act&kc_idp_hint=ebike-connect](https://flow.bosch-ebike.com/login?returnTo=%2Fdata-act&kc_idp_hint=ebike-connect). Activa allí el interruptor para el cliente del paso 1. Sin la compartición, Bosch normalmente no responde con 403 en BES2, sino con una lista de bicis vacía; Home Assistant muestra entonces en **Ajustes → Sistema → Reparaciones** el aviso **«Bosch no indica ninguna bici para …»**.
+
+> **Varias apps registradas:** cada app (Client-ID) registrada en el portal Data Act tiene su propio interruptor. Si además de Home Assistant usas una segunda app con su propio Client-ID, activa la compartición para las dos. Si una app funciona y Home Assistant no, normalmente solo falta el interruptor del cliente de Home Assistant.
+
 > Si todavía obtienes un 403 justo después de activarla o faltan entidades: espera unos minutos (la autorización se propaga en el servidor) y recarga de nuevo.
 
 #### Paso 6: configurar la vista de mapa (opcional)

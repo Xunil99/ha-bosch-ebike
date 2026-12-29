@@ -253,6 +253,10 @@ Ohne aktivierte Freigabe antwortet die API mit **403 Forbidden** und es erschein
 2. Aktiviere dort den **Schalter (Toggle)** für den in Schritt 1 angelegten Client - die Freigabe gilt **pro Bike**. Das ist ein separater Schalter, nicht derselbe Link **„Service aktivieren"** aus Schritt 4. Bei aktiver Freigabe wechselt die Anzeige auf **„Service deaktivieren"**.
 3. Lade in Home Assistant die **Bosch eBike** Integration neu (**⋮ → Neu laden**). Danach sind **alle Entitäten** da.
 
+> **eBike System 2 (BES2):** Mit einem eBike-Connect-Konto führt der Weg über „Mein eBike → eBike Manager“ oft nicht zur Data-Act-Seite. Nutze stattdessen diesen direkten Link: [flow.bosch-ebike.com/login?returnTo=%2Fdata-act&kc_idp_hint=ebike-connect](https://flow.bosch-ebike.com/login?returnTo=%2Fdata-act&kc_idp_hint=ebike-connect). Aktiviere dort den Schalter für den Client aus Schritt 1. Ohne Freigabe antwortet Bosch bei BES2 meist nicht mit 403, sondern mit einer leeren Bike-Liste; Home Assistant zeigt dann unter **Einstellungen → System → Reparaturen** die Meldung **„Bosch nennt kein Bike für …“**.
+
+> **Mehrere registrierte Apps:** Jede im Data Act Portal registrierte App (Client-ID) hat ihren eigenen Schalter. Nutzt du neben Home Assistant eine zweite App mit eigener Client-ID, schalte die Freigabe für jede der beiden ein. Funktioniert die eine App und Home Assistant nicht, fehlt meist nur der Schalter für den Client von Home Assistant.
+
 > Kommt direkt nach dem Aktivieren noch ein 403 oder fehlen Entitäten: ein paar Minuten warten (die Freigabe propagiert serverseitig) und erneut neu laden. Weitere Fehlerbilder siehe Abschnitt „Fehlerbehebung" weiter unten.
 
 #### Schritt 6: Kartenansicht einrichten (optional)
@@ -324,12 +328,11 @@ Die eigene Adresse ersetzt nur den Kartenstil „OSM“, Topo und Satellit bleib
 
 #### eBike System 2 (BES2) einrichten
 
-Für **eBike System 2** ist die Einrichtung nahezu identisch zur obigen Smart-System-Anleitung. Es gibt genau **zwei Unterschiede**:
+Für **eBike System 2** ist die Einrichtung nahezu identisch zur obigen Smart-System-Anleitung. Es gibt **drei Unterschiede**:
 
 1. **Anmeldung im Data Act Portal (Schritt 1):** BES2-Besitzer melden sich unter [portal.bosch-ebike.com/data-act/app](https://portal.bosch-ebike.com/data-act/app) über **„Bosch eBike Connect user? Log in here"** an (die **eBike-Connect-Identität**), **nicht** über die SingleKey ID. App-Name, Redirect URI, Login URL und „Confidential client" werden **genauso** ausgefüllt wie beim Smart System (Schritt 1).
 2. **Systemauswahl in Home Assistant (Schritt 4):** Sobald sich der Einrichtungs-Flow öffnet, wähle im **ersten Schritt** **eBike System 2** und gib anschließend die Client-ID ein. Autorisieren und die optionale Karte (Schritt 6) sind identisch zum Smart System.
-
-> **Datenfreigabe pro Bike (Schritt 5) – abweichend für BES2:** Der normale Einstieg **„Mein eBike → eBike Manager"** bei [flow.bosch-ebike.com](https://flow.bosch-ebike.com) ist auf die SingleKey-ID zugeschnitten und zeigt eBike-Connect-Konten keine passende Data-Act-Seite. Nutze stattdessen **diesen direkten Link**, der dich als eBike-Connect-Nutzer anmeldet und auf die Data-Act-Seite bringt: [flow.bosch-ebike.com/login?returnTo=%2Fdata-act&kc_idp_hint=ebike-connect](https://flow.bosch-ebike.com/login?returnTo=%2Fdata-act&kc_idp_hint=ebike-connect). Aktiviere dort wie in Schritt 5 oben beschrieben den **Schalter (Toggle)** für deinen in Schritt 1 angelegten Client, lade danach die Integration in Home Assistant neu.
+3. **Datenfreigabe pro Bike (Schritt 5) – abweichend für BES2:** Der normale Einstieg **„Mein eBike → eBike Manager"** bei [flow.bosch-ebike.com](https://flow.bosch-ebike.com) ist auf die SingleKey-ID zugeschnitten und zeigt eBike-Connect-Konten keine passende Data-Act-Seite. Nutze stattdessen **diesen direkten Link**, der dich als eBike-Connect-Nutzer anmeldet und auf die Data-Act-Seite bringt: [flow.bosch-ebike.com/login?returnTo=%2Fdata-act&kc_idp_hint=ebike-connect](https://flow.bosch-ebike.com/login?returnTo=%2Fdata-act&kc_idp_hint=ebike-connect). Aktiviere dort wie in Schritt 5 oben beschrieben den **Schalter (Toggle)** für deinen in Schritt 1 angelegten Client, lade danach die Integration in Home Assistant neu.
 
 > **Voraussetzung für BES2:** ein **eBike-Connect-Konto** ([ebike-connect.com](https://www.ebike-connect.com)) statt der SingleKey ID. Die Data-Act-Verfügbarkeit ist weiterhin auf **EU-Konten** beschränkt.
 
@@ -1222,6 +1225,10 @@ Without active data sharing the API answers with **403 Forbidden** and no entiti
 2. There, activate the **toggle (switch)** for the client you created in Step 1 - data sharing applies **per bike**. This is a separate switch, not the same link "Service aktivieren" from Step 4. When sharing is active, the label changes to **"Service deaktivieren"**.
 3. In Home Assistant, reload the **Bosch eBike** integration (**⋮ → Reload**). All **entities** then appear.
 
+> **eBike System 2 (BES2):** with an eBike Connect account, the path via "My eBike → eBike Manager" often does not lead to the Data Act page. Use this direct link instead: [flow.bosch-ebike.com/login?returnTo=%2Fdata-act&kc_idp_hint=ebike-connect](https://flow.bosch-ebike.com/login?returnTo=%2Fdata-act&kc_idp_hint=ebike-connect). There, activate the toggle for the client from Step 1. Without data sharing, Bosch usually does not answer with 403 for BES2 but with an empty bike list; Home Assistant then shows **"Bosch lists no bike for …"** under **Settings → System → Repairs**.
+
+> **Several registered apps:** every app (Client ID) registered in the Data Act portal has its own toggle. If you use a second app with its own Client ID next to Home Assistant, switch on data sharing for each of them. If one app works and Home Assistant does not, usually only the toggle for the Home Assistant client is missing.
+
 > If you still get a 403 right after activating, or entities are missing: wait a few minutes (the consent propagates server-side) and reload again. See the "Troubleshooting" section further down for more error patterns.
 
 #### Step 6: Set Up the Map Card (optional)
@@ -1293,12 +1300,11 @@ The custom URL only replaces the "OSM" map style; Topo and Satellite stay unchan
 
 #### Setting up eBike System 2 (BES2)
 
-For **eBike System 2** the setup is nearly identical to the Smart System guide above. There are exactly **two differences**:
+For **eBike System 2** the setup is nearly identical to the Smart System guide above. There are **three differences**:
 
 1. **Sign-in at the Data Act portal (Step 1):** BES2 owners sign in at [portal.bosch-ebike.com/data-act/app](https://portal.bosch-ebike.com/data-act/app) via **"Bosch eBike Connect user? Log in here"** (the **eBike Connect identity**), **not** SingleKey ID. App name, Redirect URI, Login URL and "Confidential client" are filled in **exactly** as for the Smart System (Step 1).
 2. **System selection in Home Assistant (Step 4):** when the setup flow opens, choose **eBike System 2** in the **first step**, then enter the Client-ID. Authorizing and the optional map (Step 6) are identical to the Smart System.
-
-> **Per-bike data sharing (Step 5) - different for BES2:** the normal **"My eBike → eBike Manager"** entry point at [flow.bosch-ebike.com](https://flow.bosch-ebike.com) is geared toward SingleKey ID and does not show a matching Data Act page for eBike Connect accounts. Use **this direct link** instead, which signs you in as an eBike Connect user and takes you to the Data Act page: [flow.bosch-ebike.com/login?returnTo=%2Fdata-act&kc_idp_hint=ebike-connect](https://flow.bosch-ebike.com/login?returnTo=%2Fdata-act&kc_idp_hint=ebike-connect). Activate the **toggle** for the Client you created in Step 1 there, exactly as described in Step 5 above, then reload the integration in Home Assistant.
+3. **Per-bike data sharing (Step 5) - different for BES2:** the normal **"My eBike → eBike Manager"** entry point at [flow.bosch-ebike.com](https://flow.bosch-ebike.com) is geared toward SingleKey ID and does not show a matching Data Act page for eBike Connect accounts. Use **this direct link** instead, which signs you in as an eBike Connect user and takes you to the Data Act page: [flow.bosch-ebike.com/login?returnTo=%2Fdata-act&kc_idp_hint=ebike-connect](https://flow.bosch-ebike.com/login?returnTo=%2Fdata-act&kc_idp_hint=ebike-connect). Activate the **toggle** for the Client you created in Step 1 there, exactly as described in Step 5 above, then reload the integration in Home Assistant.
 
 > **BES2 prerequisite:** an **eBike Connect account** ([ebike-connect.com](https://www.ebike-connect.com)) instead of SingleKey ID. Data Act availability is still limited to **EU accounts**.
 

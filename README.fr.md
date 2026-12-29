@@ -196,6 +196,10 @@ Sans partage activé, l'API répond **403 Forbidden** et aucune entité n'appara
 2. Active l'**interrupteur (toggle)** pour le client créé à l'étape 1 - le partage s'applique **par vélo**. Lorsque le partage est actif, l'affichage passe à **« Service deaktivieren »**.
 3. Dans Home Assistant, recharge l'intégration **Bosch eBike** (**⋮ → Recharger**). Toutes les **entités** apparaissent ensuite.
 
+> **eBike System 2 (BES2) :** avec un compte eBike Connect, le chemin « Mon eBike → eBike Manager » ne mène souvent pas à la page Data Act. Utilise à la place ce lien direct : [flow.bosch-ebike.com/login?returnTo=%2Fdata-act&kc_idp_hint=ebike-connect](https://flow.bosch-ebike.com/login?returnTo=%2Fdata-act&kc_idp_hint=ebike-connect). Active là-bas l'interrupteur pour le client de l'étape 1. Sans partage, Bosch ne répond généralement pas par un 403 pour BES2, mais par une liste de vélos vide ; Home Assistant affiche alors sous **Paramètres → Système → Réparations** le message **« Bosch n'indique aucun vélo pour … »**.
+
+> **Plusieurs apps enregistrées :** chaque app (Client-ID) enregistrée sur le portail Data Act a son propre interrupteur. Si tu utilises, en plus de Home Assistant, une deuxième app avec son propre Client-ID, active le partage pour chacune des deux. Si une app fonctionne et pas Home Assistant, il manque le plus souvent seulement l'interrupteur du client de Home Assistant.
+
 > Si tu obtiens encore un 403 juste après l'activation ou si des entités manquent : attends quelques minutes (l'autorisation se propage côté serveur) et recharge de nouveau.
 
 #### Étape 6 : configurer la vue cartographique (optionnel)

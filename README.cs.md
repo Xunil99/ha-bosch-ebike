@@ -196,6 +196,10 @@ Bez aktivovaného uvolnění dat odpovídá API chybou **403 Forbidden** a žád
 2. Tam aktivuj **přepínač (toggle)** pro klienta vytvořeného v kroku 1 - uvolnění platí **pro každé kolo zvlášť**. Při aktivním uvolnění se zobrazení změní na **„Service deaktivieren“**.
 3. V Home Assistant znovu načti integraci **Bosch eBike** (**⋮ → Znovu načíst**). Poté jsou k dispozici **všechny entity**.
 
+> **eBike System 2 (BES2):** s účtem eBike Connect cesta přes „Moje eBike → eBike Manager“ často nevede na stránku Data Act. Použij místo ní tento přímý odkaz: [flow.bosch-ebike.com/login?returnTo=%2Fdata-act&kc_idp_hint=ebike-connect](https://flow.bosch-ebike.com/login?returnTo=%2Fdata-act&kc_idp_hint=ebike-connect). Tam aktivuj přepínač pro klienta z kroku 1. Bez uvolnění dat Bosch u BES2 většinou neodpoví chybou 403, ale prázdným seznamem kol; Home Assistant pak v **Nastavení → Systém → Opravy** zobrazí zprávu **„Bosch pro … neuvádí žádné kolo“**.
+
+> **Více registrovaných aplikací:** každá aplikace (Client ID) registrovaná na portálu Data Act má vlastní přepínač. Pokud vedle Home Assistantu používáš druhou aplikaci s vlastním Client ID, zapni uvolnění dat pro obě. Když jedna aplikace funguje a Home Assistant ne, obvykle chybí jen přepínač pro klienta Home Assistantu.
+
 > Pokud hned po aktivaci dostaneš ještě 403 nebo entity chybí: počkej pár minut (uvolnění se propisuje na straně serveru) a načti integraci znovu.
 
 #### Krok 6: nastavení zobrazení mapy (volitelné)
